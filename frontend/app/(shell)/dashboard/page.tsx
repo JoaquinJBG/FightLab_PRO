@@ -132,8 +132,10 @@ export default function DashboardPage() {
       {/* ---------- Carga y estado de la semana (→ /training/load) ---------- */}
       <LoadSummary metrics={metrics} className="glass rise mt-3 flex items-center gap-3 p-3" style={{ animationDelay: "40ms" }} />
 
-      {/* ---------- Mosaicos 2 × 3 ---------- */}
-      <section className="mt-3 grid grid-cols-2 gap-2.5" aria-label={t("title")}>
+      {/* ---------- Mosaicos 2 × 3 ----------
+          `items-start`: cada mosaico mide lo que su contenido. Estirados, Medidas copiaba la altura
+          de Peso (con su tendencia y la distancia al objetivo) y se veía casi vacío. */}
+      <section className="mt-3 grid grid-cols-2 items-start gap-2.5" aria-label={t("title")}>
         {!weightHidden && (
           <Link href="/biometrics" data-testid="weight-card" className={tile} style={{ animationDelay: "80ms" }}>
             <span className="t-label text-ink">{t("tiles.weight")}</span>

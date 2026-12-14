@@ -8,8 +8,9 @@ import { useMe, useProfile, useLogout, useDisciplines, useSetDiscipline } from "
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2 text-[12px]">
-      <span className="t-label text-muted">{label}</span>
-      <span className="t-body truncate text-ink">{value}</span>
+      {/* El dato entero, nunca «14 de a…»: si falta sitio, la etiqueta se parte en dos líneas */}
+      <span className="t-label min-w-0 leading-tight text-muted">{label}</span>
+      <span className="t-body shrink-0 whitespace-nowrap text-ink">{value}</span>
     </div>
   );
 }
@@ -95,7 +96,7 @@ export default function ProfilePage() {
           </div>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-[rgba(150,190,255,0.08)] pt-2">
-          <Info label={t("dob")} value={profile?.date_of_birth ? formatDate(locale, profile.date_of_birth, "longYear") : "—"} />
+          <Info label={t("dob")} value={profile?.date_of_birth ? formatDate(locale, profile.date_of_birth, "shortYear") : "—"} />
           <Info label={t("gender")} value={dash(opt("gender", profile?.gender))} />
           <Info label={t("height")} value={profile?.height_cm != null ? t("heightValue", { cm: profile.height_cm }) : "—"} />
           <Info label={t("stance")} value={dash(opt("stance", profile?.dominant_stance))} />

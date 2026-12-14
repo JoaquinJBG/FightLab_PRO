@@ -36,7 +36,7 @@ describe("Perfil en inglés", () => {
     expect(screen.queryByText("Imperial")).toBeNull();
     expect(screen.getByText("170 cm")).toBeTruthy();
     // F12: la fecha de nacimiento con el formato del idioma, no en ISO
-    expect(screen.getByText("7 March 1995")).toBeTruthy();
+    expect(screen.getByText("7 Mar 1995")).toBeTruthy();
     // F13: el rol traducido, no «ATHLETE» tal cual
     expect(screen.getByText("Athlete")).toBeTruthy();
     expect(screen.queryByText("ATHLETE")).toBeNull();
@@ -63,7 +63,8 @@ describe("Perfil en español (F12, F13)", () => {
   it("rol traducido y fecha de nacimiento como en la app", () => {
     renderApp(<ProfilePage />);
     expect(screen.getByText("Deportista")).toBeTruthy();
-    expect(screen.getByText("7 de marzo de 1995")).toBeTruthy();
+    // Fecha corta («7 mar 1995»): la larga no cabía en media tarjeta y se cortaba («14 de a…»)
+    expect(screen.getByText("7 mar 1995")).toBeTruthy();
   });
 });
 
