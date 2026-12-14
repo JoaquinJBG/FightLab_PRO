@@ -313,40 +313,44 @@ select.field option {
 }
 
 /* --------------------------- Escala tipográfica -------------------------- */
-/* Firma de la marca: titulares en minúsculas con interletra −0,04 em */
-.t-display {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  text-transform: lowercase;
-  line-height: 1.02;
-  font-size: clamp(2.1rem, 8vw, 3rem);
-}
-.t-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-  font-size: 1.25rem;
-}
-.t-label {
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: 0.8rem;
-  letter-spacing: 0.01em;
-}
-.t-body {
-  font-family: var(--font-body);
-  font-weight: 400;
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-.t-eyebrow {
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+/* En @layer components para que las utilidades de Tailwind (text-xs, text-2xl…) puedan
+   cambiar el tamaño: sin capa, .t-* ganaba siempre y los textos pequeños salían grandes. */
+@layer components {
+  /* Firma de la marca: titulares en minúsculas con interletra −0,04 em */
+  .t-display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    text-transform: lowercase;
+    line-height: 1.02;
+    font-size: clamp(2.1rem, 8vw, 3rem);
+  }
+  .t-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    font-size: 1.25rem;
+  }
+  .t-label {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 0.8rem;
+    letter-spacing: 0.01em;
+  }
+  .t-body {
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+  .t-eyebrow {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
 }
 
 /* --------------------------- Botones (Material 3) ------------------------- */
