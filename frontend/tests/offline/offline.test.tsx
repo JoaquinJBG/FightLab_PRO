@@ -136,7 +136,7 @@ describe("aviso de sin conexión y de pendiente de enviar", () => {
 type Handler = (event: Record<string, unknown>) => void;
 
 /** Carga sw.js con un `self`, `caches` y `fetch` de mentira. */
-function loadSw(network: (req: Request) => Promise<Response>) {
+function loadSw(network: (req: Request) => Promise<Response>, swUrl = "https://app.test/sw.js") {
   const handlers: Record<string, Handler> = {};
   const stores = new Map<string, Map<string, Response>>();
   const keyOf = (r: Request | string) => (typeof r === "string" ? r : r.url);
@@ -165,7 +165,7 @@ function loadSw(network: (req: Request) => Promise<Response>) {
     },
   };
   const self = {
-    location: new URL("https://app.test/"),
+    location: new URL(swUrl),
     addEventListener: (type: string, fn: Handler) => { handlers[type] = fn; },
     skipWaiting: () => Promise.resolve(),
     clients: { claim: () => Promise.resolve() },
@@ -226,6 +226,42 @@ describe("service worker sin conexión", () => {
     online = true;
     await sw.get("/exercise-media/sentadilla/0.jpg");
     expect(network).toHaveBeenCalledTimes(1); // primero la caché: no se vuelve a pedir
+  });
+
+  it("apertura rápida: si la red tarda más de 2,5 s y hay copia, abre la copia y la red la actualiza", async () => {
+    vi.useFakeTimers();
+    try {
+      let slow = false;
+      let release: () => void = () => {};
+      const sw = loadSw(async () => {
+        if (!slow) return page("today v1");
+        await new Promise<void>((r) => { release = r; });
+        return page("today v2");
+      });
+      expect(await (await sw.navigate("/today"))!.text()).toBe("today v1");
+      slow = true;
+      const pending = sw.run("fetch", { request: { method: "GET", mode: "navigate", url: "https://app.test/today" } });
+      await vi.advanceTimersByTimeAsync(2_600);
+      release();
+      expect(await (await pending)!.text()).toBe("today v1"); // la copia, sin esperar a la red
+      const copy = await sw.stores.get("flp-pages-v2")!.get("https://app.test/today")!.clone().text();
+      expect(copy).toBe("today v2"); // la red, al llegar, deja la copia al día
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("los archivos con hash de /_next/static/ van primero a la caché (solo en producción)", async () => {
+    const network = vi.fn(async () => page("chunk"));
+    const prod = loadSw(network, "https://app.test/sw.js?immutable=1");
+    await prod.get("/_next/static/chunks/abc123.js");
+    await prod.get("/_next/static/chunks/abc123.js");
+    expect(network).toHaveBeenCalledTimes(1);
+    const devNetwork = vi.fn(async () => page("chunk"));
+    const dev = loadSw(devNetwork);
+    await dev.get("/_next/static/chunks/page.js");
+    await dev.get("/_next/static/chunks/page.js");
+    expect(devNetwork).toHaveBeenCalledTimes(2); // con `next dev` cambian sin cambiar de nombre
   });
 
   it("/api nunca pasa por la caché", async () => {

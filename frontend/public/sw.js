@@ -7,6 +7,10 @@
 //   cerrar sesión, la app borra las copias de las pantallas (finishLogout en lib/hooks.ts);
 // - /api nunca pasa por la caché: los datos y la sesión siempre van a la red.
 // v2 (R4-3): la página sin conexión nueva (idioma de la app) sustituye a la guardada.
+// Apertura rápida: los archivos de /_next/static/ llevan un hash en el nombre y no cambian nunca, así
+// que van primero a la caché (sin esperar a la red al abrir la app). Las pantallas siguen yendo
+// primero a la red, pero si la red tarda más de NAV_TIMEOUT_MS y hay copia, se abre la copia (y la
+// red, cuando llega, deja la copia al día para la próxima vez).
 const VERSION = "v2";
 const SHELL_CACHE = `flp-shell-${VERSION}`;
 const PAGES_CACHE = `flp-pages-${VERSION}`;
@@ -20,6 +24,11 @@ const OFFLINE_URL = "/offline.html";
 const SHELL_FILES = [OFFLINE_URL, "/icon.svg", "/icon-192.png"];
 // Tope de archivos guardados por caché: cada build trae archivos nuevos con otro nombre.
 const MAX_ENTRIES = { [PAGES_CACHE]: 40, [STATIC_CACHE]: 300, [MEDIA_CACHE]: 600 };
+const NAV_TIMEOUT_MS = 2500;
+const IMMUTABLE_PREFIX = "/_next/static/";
+// Solo con el build de producción (sw-register.tsx registra `/sw.js?immutable=1`): con `next dev` los
+// archivos de /_next/static/ cambian sin cambiar de nombre.
+const IMMUTABLE = new URL(self.location.href).searchParams.get("immutable") === "1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -69,16 +78,37 @@ function pageKey(url) {
 }
 
 async function navigate(event, url) {
-  try {
-    const response = await fetch(event.request);
+  const network = fetch(event.request).then((response) => {
     if (cacheable(response)) event.waitUntil(remember(PAGES_CACHE, pageKey(url), response.clone()));
     return response;
+  });
+  // La copia guardada solo entra si la red falla o tarda demasiado (servidor en frío, mala cobertura).
+  const copy = () => caches.match(pageKey(url), { cacheName: PAGES_CACHE, ignoreVary: true });
+  let timer;
+  const slow = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(copy()), NAV_TIMEOUT_MS);
+  });
+  try {
+    const first = await Promise.race([network, slow]);
+    if (first) return first;
+    return await network; // tardó pero no hay copia: se espera a la red
   } catch {
-    const cached = await caches.match(pageKey(url), { cacheName: PAGES_CACHE, ignoreVary: true });
+    const cached = await copy();
     if (cached) return cached;
     const offline = await caches.match(OFFLINE_URL, { cacheName: SHELL_CACHE, ignoreVary: true });
     return offline || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  } finally {
+    clearTimeout(timer);
+    // Si ganó la copia, la respuesta de la red sigue y actualiza la copia; su fallo no importa.
+    event.waitUntil(network.then(() => {}, () => {}));
   }
+}
+
+// Archivos con hash (no cambian): primero la caché; si no está, la red y se guarda.
+async function immutable(event) {
+  const cached = await caches.match(event.request, { cacheName: STATIC_CACHE });
+  if (cached) return cached;
+  return asset(event);
 }
 
 async function asset(event) {
@@ -116,7 +146,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(navigate(event, url));
     return;
   }
-  if (url.pathname.startsWith("/_next/static/") || SHELL_FILES.includes(url.pathname) || /\.(?:png|svg|ico|webmanifest|woff2?)$/.test(url.pathname)) {
+  if (IMMUTABLE && url.pathname.startsWith(IMMUTABLE_PREFIX)) {
+    event.respondWith(immutable(event));
+    return;
+  }
+  if (url.pathname.startsWith(IMMUTABLE_PREFIX) || SHELL_FILES.includes(url.pathname) || /\.(?:png|svg|ico|webmanifest|woff2?)$/.test(url.pathname)) {
     event.respondWith(asset(event));
   }
 });
