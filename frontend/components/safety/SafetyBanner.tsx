@@ -124,8 +124,8 @@ export function SafetyPanel({ data, showEmpty = false, foldDay }: { data: Safety
 /** Banner de la Home y del perfil: lee `/coach/safety`. Con `foldDay` (Hoy) se puede plegar. */
 export function SafetyBanner({ showEmpty = false, foldDay }: { showEmpty?: boolean; foldDay?: string }) {
   const t = useTranslations("safety");
-  const { data, isLoading, isError } = useSafety();
+  const { data, isLoading } = useSafety();
   if (isLoading) return <p className="t-body mt-4 text-xs text-muted">{t("loading")}</p>;
-  if (isError || !data) return showEmpty ? <p className="t-body mt-4 text-xs text-bad">{t("error")}</p> : null;
+  if (!data) return showEmpty ? <p className="t-body mt-4 text-xs text-bad">{t("error")}</p> : null;
   return <SafetyPanel data={data} showEmpty={showEmpty} foldDay={foldDay} />;
 }

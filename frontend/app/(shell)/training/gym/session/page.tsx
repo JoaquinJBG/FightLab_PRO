@@ -873,7 +873,7 @@ function SessionInner() {
 
       {/* chip flotante de descanso */}
       {resting && (
-        <div data-testid="rest-bar" className="fixed inset-x-0 bottom-24 z-40 flex justify-center px-2">
+        <div data-testid="rest-bar" className="above-tabbar fixed inset-x-0 z-40 flex justify-center px-2">
           <div className="glass glow flex items-center gap-3 rounded-full px-4 py-2.5">
             <span className="t-label text-muted">{t("rest")}</span>
             <span className="stat text-xl neon-text tabular-nums">{restLeft}s</span>

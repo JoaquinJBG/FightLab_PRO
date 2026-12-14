@@ -15,6 +15,8 @@ import { computeRecovery } from "@/lib/recovery";
 import { HEAD_BLOW_RULES } from "@/lib/coach-rules";
 import { SAFETY_RULES } from "@/lib/safety-rules";
 import { parseNum } from "@/lib/checkin";
+import { FOCUS_KEYS } from "@/lib/gym";
+import { CARDIO_FOCUS, gymStartHref, todayGym, useGymWeek } from "@/lib/today-training";
 import {
   DAY_TYPES,
   INTENSITIES,
@@ -100,6 +102,11 @@ function TodayTraining({ state }: { state: TodayState }) {
   // R4-6: lo marcado sin red se ve al momento, con «pendiente de enviar» hasta que sale
   const pending = save.isPaused && save.variables ? Object.keys(save.variables) : [];
   const plan = state.plan;
+  // Sin plan activo, lo que pone «Tu semana» de Gimnasio: la misma regla que Gimnasio y el hub
+  const tf = useTranslations("training.gym.foci");
+  const { week } = useGymWeek();
+  const fromWeek = !plan && showGym ? todayGym(null, week, state.weekday) : null;
+  const focusLabel = (f: string) => (FOCUS_KEYS[f] ? tf(FOCUS_KEYS[f]) : f);
   return (
     <section data-testid="day-plan" className={card}>
       <div className="flex items-center justify-between gap-2">
@@ -123,7 +130,17 @@ function TodayTraining({ state }: { state: TodayState }) {
         </div>
       </div>
 
-      {!plan ? (
+      {!plan && fromWeek?.source === "week" ? (
+        <div data-testid="day-plan-week" className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="t-body min-w-0 text-sm text-ink">
+            <span className="block truncate">{fromWeek.focus === CARDIO_FOCUS ? focusLabel(fromWeek.focus) : tp("focus", { focus: focusLabel(fromWeek.focus) })}</span>
+            <span className="block truncate text-xs text-muted">{tp("fromWeek")}</span>
+          </span>
+          {fromWeek.focus !== CARDIO_FOCUS && (
+            <Link href={gymStartHref(fromWeek)} className="btn btn-primary btn-sm shrink-0">{tp("start")}</Link>
+          )}
+        </div>
+      ) : !plan ? (
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <p className="t-body text-sm text-muted">{state.day_type === null ? t("dayType.unknown") : tp("none")}</p>
           <Link href="/training/plan" className="btn btn-tonal btn-sm shrink-0">{tp("makePlan")}</Link>
@@ -157,7 +174,7 @@ function TodayTraining({ state }: { state: TodayState }) {
                   )}
                 </span>
                 {e.kind === "gym" && e.session && showGym && (
-                  <Link href={`/training/gym?plan=${encodeURIComponent(e.session)}`} className="btn btn-primary btn-sm shrink-0">
+                  <Link href={gymStartHref({ source: "plan", session: e.session, exercises: e.exercises ?? [] })} className="btn btn-primary btn-sm shrink-0">
                     {tp("openSession", { session: e.session })}
                   </Link>
                 )}

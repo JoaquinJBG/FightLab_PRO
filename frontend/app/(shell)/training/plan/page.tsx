@@ -67,7 +67,8 @@ export default function WeeklyPlanPage() {
   );
 
   if (state.isLoading) return <div className="pt-4">{header}<p className="t-body mt-4 text-muted">{t("loading")}</p></div>;
-  if (state.isError || !state.data) return <div className="pt-4">{header}<p className="t-body mt-4 text-bad">{t("error")}</p></div>;
+  // Con datos (guardados o de antes) se enseñan aunque el refresco falle.
+  if (!state.data) return <div className="pt-4">{header}<p className="t-body mt-4 text-bad">{t("error")}</p></div>;
 
   const { blocked, draft, active } = state.data;
   if (blocked) {

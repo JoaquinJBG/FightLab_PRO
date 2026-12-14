@@ -12,6 +12,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { coachReason, ruleRef } from "./schemas";
+import { formatDate } from "./locale";
 
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 export type MealKey = (typeof MEALS)[number];
@@ -227,6 +228,8 @@ export const menu = z.object({
     kcal: z.number(),
     protein_g: z.number(),
     fat_min_g: z.number(),
+    // El objetivo de grasa del día (el que enseña Nutrición); `fat_min_g` es el mínimo que comprueba el motor.
+    fat_g: z.number(),
     fibre_g: z.number(),
     in_deficit: z.boolean(),
   }).partial().passthrough(),
@@ -319,14 +322,59 @@ async function send(path: string, method: string, body?: unknown) {
 
 const BASE = "/api/proxy/coach";
 
-/** El último menú guardado o, con `id`, otro de los guardados. */
-export function useMenu(id?: number | null) {
-  return useQuery<MenuState>({
+/** El nombre de un menú guardado para la pantalla: su título con las fechas ISO («2026-11-23»)
+ * escritas como «23 nov», o, sin título, «Menú del 23 nov» (`fallback` recibe la fecha ya escrita). */
+export function menuLabel(title: string, startDate: string, locale: string, fallback: (start: string) => string): string {
+  const fmt = (iso: string) => formatDate(locale, iso, "short");
+  const clean = title.trim();
+  return clean ? clean.replace(/\b\d{4}-\d{2}-\d{2}\b/g, fmt) : fallback(fmt(startDate));
+}
+
+/** Copia en el dispositivo del último `GET /coach/menu` (sin `id`). `GET /coach/menu` es una
+ * petición pesada (objetivos del motor, el menú entero con la compra y las sesiones de batch) y en
+ * el móvil tardaba más de 8 s: con la copia, la pantalla enseña el último menú al momento y lo
+ * actualiza al llegar. Empieza por `flp_`, así se borra al cerrar sesión (`clearDeviceState`). */
+export const MENU_CACHE_KEY = "flp_menu_last";
+
+export function readCachedMenu(): MenuState | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const raw = localStorage.getItem(MENU_CACHE_KEY);
+    if (!raw) return undefined;
+    const parsed = menuState.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCachedMenu(raw: unknown) {
+  try {
+    localStorage.setItem(MENU_CACHE_KEY, JSON.stringify(raw));
+  } catch { /* sin sitio o sin localStorage: no pasa nada, solo no hay copia */ }
+}
+
+/** La consulta del menú (para `useMenu` y para adelantarla con `prefetchQuery`). */
+export function menuQuery(id?: number | null) {
+  return {
     queryKey: id ? ["menu", id] : ["menu"],
-    queryFn: async () => menuState.parse(await send(`${BASE}/menu${id ? `?id=${id}` : ""}`, "GET")),
+    queryFn: async (): Promise<MenuState> => {
+      const raw = await send(`${BASE}/menu${id ? `?id=${id}` : ""}`, "GET");
+      const data = menuState.parse(raw);
+      if (!id) writeCachedMenu(raw);
+      return data;
+    },
+  };
+}
+
+/** El último menú guardado o, con `id`, otro de los guardados. Con `cached`, mientras llega la
+ * respuesta se enseña la copia del dispositivo (`isPlaceholderData`): solo para ver, no para actuar. */
+export function useMenu(id?: number | null, opts: { cached?: boolean } = {}) {
+  return useQuery<MenuState>({
+    ...menuQuery(id),
     // Al cambiar de menú se sigue viendo el anterior hasta que llega el nuevo (no se desmonta la
     // pantalla, p. ej. el aviso de "importado").
-    placeholderData: (previous) => previous,
+    placeholderData: (previous) => previous ?? (opts.cached && !id ? readCachedMenu() : undefined),
   });
 }
 

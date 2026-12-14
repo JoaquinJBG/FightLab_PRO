@@ -12,6 +12,8 @@ import {
 } from "@/components/icons";
 import { useToday, type PlanEntry } from "@/lib/today";
 import { useDisciplines } from "@/lib/hooks";
+import { FOCUS_KEYS } from "@/lib/gym";
+import { CARDIO_FOCUS, gymStartHref, todayGym, useGymWeek } from "@/lib/today-training";
 
 const registrar = [
   { href: "/training/gym", Icon: TrainingIcon, id: "gym", needs: "gym" },
@@ -28,16 +30,35 @@ const planificar = [
 /* Con una sola celda, a ancho completo; con dos o más, a dos columnas (sin huecos raros). */
 const gridFor = (n: number) => (n === 1 ? "grid-cols-1" : "grid-cols-2");
 
-/* «Hoy toca»: lo de hoy del plan activo (el mismo `coach/today` que usa Hoy). */
+/* «Hoy toca»: lo de hoy del plan activo (el mismo `coach/today` que usa Hoy) y, sin plan, lo que
+   pone «Tu semana» de Gimnasio (la misma regla que Gimnasio: lib/today-training). */
 function TodayCard() {
   const t = useTranslations("training.index.today");
+  const tf = useTranslations("training.gym.foci");
   const { data, isLoading } = useToday();
   const { gym: showGym } = useDisciplines();
+  const { week } = useGymWeek();
   const plan = data?.plan ?? null;
 
   if (isLoading) return <section className="glass neon-edge mt-3 min-h-[5.5rem] p-4" aria-busy="true" />;
 
   if (!plan) {
+    const fromWeek = data ? todayGym(null, week, data.weekday) : null;
+    if (fromWeek?.source === "week" && showGym) {
+      const focus = FOCUS_KEYS[fromWeek.focus] ? tf(FOCUS_KEYS[fromWeek.focus]) : fromWeek.focus;
+      return (
+        <section data-testid="hub-today" data-source="week" className="glass neon-edge mt-3 p-4">
+          <p className="t-eyebrow text-muted">{t("title")}</p>
+          <p className="t-title mt-1 truncate text-ink">{fromWeek.focus === CARDIO_FOCUS ? focus : t("focus", { focus })}</p>
+          <p className="t-body mt-0.5 text-xs text-muted">{t("fromWeek")}</p>
+          {fromWeek.focus !== CARDIO_FOCUS && (
+            <Link href={gymStartHref(fromWeek)} data-testid="hub-today-start" className="btn btn-primary btn-sm mt-3 w-full">
+              {t("start")}
+            </Link>
+          )}
+        </section>
+      );
+    }
     return (
       <section data-testid="hub-today" className="glass neon-edge mt-3 p-4">
         <p className="t-eyebrow text-muted">{t("title")}</p>

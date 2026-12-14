@@ -313,40 +313,44 @@ select.field option {
 }
 
 /* --------------------------- Escala tipográfica -------------------------- */
-/* Firma de la marca: titulares en minúsculas con interletra −0,04 em */
-.t-display {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  text-transform: lowercase;
-  line-height: 1.02;
-  font-size: clamp(2.1rem, 8vw, 3rem);
-}
-.t-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-  font-size: 1.25rem;
-}
-.t-label {
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: 0.8rem;
-  letter-spacing: 0.01em;
-}
-.t-body {
-  font-family: var(--font-body);
-  font-weight: 400;
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-.t-eyebrow {
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+/* En @layer components para que las utilidades de Tailwind (text-xs, text-2xl…) puedan
+   cambiar el tamaño: sin capa, .t-* ganaba siempre y los textos pequeños salían grandes. */
+@layer components {
+  /* Firma de la marca: titulares en minúsculas con interletra −0,04 em */
+  .t-display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    text-transform: lowercase;
+    line-height: 1.02;
+    font-size: clamp(2.1rem, 8vw, 3rem);
+  }
+  .t-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    font-size: 1.25rem;
+  }
+  .t-label {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 0.8rem;
+    letter-spacing: 0.01em;
+  }
+  .t-body {
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+  .t-eyebrow {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
 }
 
 /* --------------------------- Botones (Material 3) ------------------------- */
@@ -448,3 +452,15 @@ select.field option {
 /* Safe areas (PWA standalone) */
 .safe-top { padding-top: max(1rem, env(safe-area-inset-top)); }
 .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+
+/* Hueco al final de las pantallas con la barra de pestañas, que flota fija abajo. La barra mide
+   su altura real y la deja en --tabbar-h (TabBar); hasta entonces se usa su altura en CSS más la
+   safe-area de abajo: en Android con navegación por gestos y viewport-fit=cover, Chrome la
+   suma a la barra y un pb fijo se quedaba corto (el campo del chat del Coach quedaba debajo). */
+:root { --tabbar-fallback: calc(5.5rem + max(0.5rem, env(safe-area-inset-bottom))); }
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --tabbar-fallback: calc(3rem + max(0.5rem, env(safe-area-inset-bottom))); }
+}
+.pb-tabbar { padding-bottom: calc(var(--tabbar-h, var(--tabbar-fallback)) + 1rem); }
+/* Barras flotantes de una pantalla (descanso, guardar rutina): justo encima de la de pestañas */
+.above-tabbar { bottom: calc(var(--tabbar-h, var(--tabbar-fallback)) + 0.5rem); }

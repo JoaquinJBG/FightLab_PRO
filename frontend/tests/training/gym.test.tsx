@@ -21,7 +21,7 @@ vi.mock("@/lib/activities", () => ({
 vi.mock("@/lib/session-check", async (orig) => ({ ...(await orig<typeof import("@/lib/session-check")>()), useSessionCheck: () => ({ data: undefined }) }));
 // Sin datos del servidor: "Última vez" sale del navegador (F9 tiene su propio test, gymStats.test.tsx)
 vi.mock("@/lib/strength", async (orig) => ({ ...(await orig<typeof import("@/lib/strength")>()), useLastStats: () => ({ data: undefined }) }));
-vi.mock("@/lib/plan", () => ({ useWeeklyPlan: () => ({ data: undefined }) }));
+vi.mock("@/lib/plan", async (orig) => ({ ...(await orig<typeof import("@/lib/plan")>()), useWeeklyPlan: () => ({ data: undefined }) }));
 // Récords de antes del entreno (F17): sin datos del servidor
 vi.mock("@/lib/gym-api", async (orig) => ({ ...(await orig<typeof import("@/lib/gym-api")>()), useRecords: () => ({ data: undefined }) }));
 

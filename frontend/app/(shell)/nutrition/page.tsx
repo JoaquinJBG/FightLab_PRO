@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import { menuQuery } from "@/lib/menu";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { formatNumber } from "@/lib/locale";
 import { useWeighIn } from "@/lib/hooks";
@@ -35,24 +37,35 @@ function Bar({ label, val, target, color }: { label: string; val: number; target
   const t = useTranslations("nutrition");
   const locale = useLocale();
   const g = (v: number) => formatNumber(locale, v, { max: 1 });
+  // Nombre arriba y cifra debajo en las tres columnas: si el nombre y la cifra iban en la misma
+  // fila, «Grasa 0/80 g» cabía en una línea y «Proteína» no, y las barras quedaban a distinta altura.
   return (
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-1">
-        <span className="t-label text-muted">{label}</span>
-        <span className="t-body whitespace-nowrap text-xs text-ink">{target == null ? t("gramsOnly", { value: g(val) }) : t("gramsOf", { value: g(val), target: g(target) })}</span>
-      </div>
-      <div className="mt-1 h-1.5 rounded-full bg-[rgba(150,190,255,0.12)]">
+    <div className="flex min-w-0 flex-col justify-end" data-testid="macro-col">
+      <p className="t-label break-words leading-tight text-muted">{label}</p>
+      <p className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-ink">{target == null ? t("gramsOnly", { value: g(val) }) : t("gramsOf", { value: g(val), target: g(target) })}</p>
+      <div className="mt-1 h-1.5 rounded-full bg-[rgba(150,190,255,0.12)]" data-testid="macro-bar">
         <div className="h-1.5 rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
       </div>
     </div>
   );
 }
 
+/** La línea de abajo de la tarjeta de hoy: «Calculando…», el error, la nota sin objetivos o la fibra.
+ * Siempre ocupa su hueco (al menos una línea), así la página no salta cuando llegan los objetivos. */
+function TargetsLine({ loading, error, incomplete, fibre }: { loading: boolean; error: boolean; incomplete: boolean; fibre: number | null }) {
+  const t = useTranslations("nutrition");
+  const cls = "mt-1.5 min-h-4 text-[11px] leading-4";
+  if (loading) return <p data-testid="targets-loading" className={`${cls} text-muted`}>{t("targets.loading")}</p>;
+  if (error) return <p data-testid="targets-error" className={`${cls} text-bad`}>{t("targets.error")}</p>;
+  if (incomplete) return <p data-testid="no-targets-note" className={`${cls} text-muted`}>{t("noTargetsNote")}</p>;
+  return <p className={`${cls} text-muted`}>{fibre != null ? t("fibreLine", { grams: fibre }) : ""}</p>;
+}
+
 function TargetsStatus({ result, loading, error, noWeight }: { result: ReturnType<typeof useNutritionGoal>["result"]; loading: boolean; error: boolean; noWeight: boolean }) {
   const t = useTranslations("nutrition.targets");
-  if (loading) return <p className="t-body mt-4 text-xs text-muted">{t("loading")}</p>;
-  if (error || !result) return <p data-testid="targets-error" className="t-body mt-4 text-xs text-bad">{t("error")}</p>;
-  if (result.kind !== "incomplete") return null;
+  // «Calculando…» y el error van dentro de la tarjeta de hoy, en un hueco de altura fija (TargetsLine):
+  // aquí fuera, al quitarse, la página daba un salto.
+  if (loading || error || !result || result.kind !== "incomplete") return null;
   const kind = missingKind(result.field);
   if (kind === "equation_sex") return <EquationSexPrompt />;
   if (kind === "weight") {
@@ -82,6 +95,9 @@ export default function NutritionPage() {
   const t = useTranslations("nutrition");
   const format = useFormatter();
   const goalState = useNutritionGoal();
+  const qc = useQueryClient();
+  // El menú es una petición lenta: se pide en cuanto el dedo toca la tarjeta, no al montar la pantalla.
+  const prefetchMenu = () => { void qc.prefetchQuery({ ...menuQuery(null), staleTime: 30_000 }); };
   const { safety, targetsQuery, result } = goalState;
   const { data: weighIn } = useWeighIn();
   const [items, setItems] = useState<Item[]>([]);
@@ -178,7 +194,7 @@ export default function NutritionPage() {
   const showStale = !!tg && !blocked && !!weighIn && !weighIn.blocked && staleDays >= 14;
 
   return (
-    <div className="pt-3">
+    <div className="pt-3 [overflow-anchor:none]">
       <div className="flex items-center gap-2">
         <span className="text-neon"><NutritionIcon className="h-6 w-6" /></span>
         <h1 className="t-display text-2xl text-ink">{t("title")}</h1>
@@ -186,7 +202,7 @@ export default function NutritionPage() {
 
       {/* Progreso de hoy: kcal y macros en una tarjeta */}
       <section className="glass neon-edge mt-2 p-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex min-h-6 items-center justify-between gap-2">
           <p className="t-eyebrow text-muted">{t("today")}</p>
           {kcalRule && kcalTarget != null && (
             <span data-testid="kcal-rule"><EvidenceChip ruleKey={kcalRule.key} grade={kcalRule.grade} /></span>
@@ -204,20 +220,22 @@ export default function NutritionPage() {
             </p>
           )}
         </div>
-        {kcalTarget != null && (
-          <div className="mt-1.5 h-2 rounded-full bg-[rgba(150,190,255,0.12)]">
-            <div className="h-2 rounded-full" style={{ width: `${kcalPct}%`, background: "linear-gradient(90deg,#45e9ff,#3b74ff)" }} />
-          </div>
-        )}
-        {result?.kind === "incomplete" && (
-          <p data-testid="no-targets-note" className="t-body mt-2 text-xs text-muted">{t("noTargetsNote")}</p>
-        )}
+        {/* La barra de kcal se pinta siempre (vacía sin objetivo): que aparezca al llegar los
+            objetivos movía todo lo de abajo. */}
+        <div className="mt-1.5 h-2 rounded-full bg-[rgba(150,190,255,0.12)]">
+          {kcalTarget != null && <div className="h-2 rounded-full" style={{ width: `${kcalPct}%`, background: "linear-gradient(90deg,#45e9ff,#3b74ff)" }} />}
+        </div>
         <div className="mt-2.5 grid grid-cols-3 gap-3" data-testid="macros">
           <Bar label={t("protein")} val={sum.p} target={macros ? roundGrams(macros.protein_g) : null} color="#45e9ff" />
           <Bar label={t("carbs")} val={sum.c} target={macros ? roundGrams(macros.carbs_g) : null} color="#7b5cff" />
           <Bar label={t("fat")} val={sum.f} target={macros ? roundGrams(macros.fat_g) : null} color="#ffd25a" />
         </div>
-        {macros && <p className="t-body mt-1.5 text-[11px] text-muted">{t("fibreLine", { grams: roundGrams(macros.fibre_g) })}</p>}
+        <TargetsLine
+          loading={targetsQuery.isLoading}
+          error={targetsQuery.isError || (!targetsQuery.isLoading && !result)}
+          incomplete={result?.kind === "incomplete"}
+          fibre={macros ? roundGrams(macros.fibre_g) : null}
+        />
       </section>
 
       <TargetsStatus result={result} loading={targetsQuery.isLoading} error={targetsQuery.isError} noWeight={!!safety?.flags.no_weight_targets} />
@@ -307,18 +325,18 @@ export default function NutritionPage() {
 
       {/* Dos accesos: menú de varios días y compra · objetivo y pesaje */}
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <Link href="/nutrition/menu" data-testid="menu-card" className="glass flex items-center gap-2 p-2.5">
+        <Link href="/nutrition/menu" data-testid="menu-card" onPointerDown={prefetchMenu} onFocus={prefetchMenu} className="glass flex items-center gap-2 p-2.5">
           <span className="text-neon shrink-0"><NutritionIcon className="h-5 w-5" /></span>
           <span className="min-w-0">
             <span className="t-label block leading-tight text-ink">{t("menuCard.title")}</span>
-            <span className="t-body block truncate text-[11px] text-muted">{t("menuCard.body")}</span>
+            <span className="block line-clamp-2 text-[11px] leading-snug text-muted">{t("menuCard.body")}</span>
           </span>
         </Link>
         <Link href="/nutrition/weigh-in" data-testid="weigh-card" className="glass flex items-center gap-2 p-2.5">
           <span className="text-neon shrink-0"><ScaleIcon className="h-5 w-5" /></span>
           <span className="min-w-0">
             <span className="t-label block leading-tight text-ink">{t("weigh.title")}</span>
-            <span className="t-body block truncate text-[11px] text-muted">{weighLine}</span>
+            <span className="block line-clamp-2 text-[11px] leading-snug text-muted">{weighLine}</span>
           </span>
         </Link>
       </div>

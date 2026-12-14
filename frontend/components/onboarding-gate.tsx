@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useIsRestoring } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ApiError, useProfile, useScreening, useUpdateProfile } from "@/lib/hooks";
 import { isOnboardingComplete } from "@/lib/onboarding";
@@ -28,7 +29,10 @@ export type GateView = "children" | "skeleton" | "waking" | "error";
 
 /** Decisión pura del gate (testeable sin React). `/training/*` (sesión de
  *  gimnasio, herramientas) nunca espera al perfil: registrar un entreno no
- *  puede depender de un backend lento. Fuera de ahí, esqueleto mientras carga;
+ *  puede depender de un backend lento. Con el perfil y el cribado ya en la caché
+ *  (guardada en el móvil, lib/query-persist.ts) tampoco se espera: se pinta al
+ *  momento y se refresca en segundo plano, aunque el refresco tarde o falle.
+ *  Solo sin nada guardado: esqueleto mientras carga;
  *  si tarda (`slow`) o falla de forma reintentable (`retrying`), «Despertando…»;
  *  el error con «Reintentar» solo cuando se acaba el margen o el fallo no es reintentable. */
 export function gateView(args: {
@@ -38,10 +42,18 @@ export function gateView(args: {
   incomplete: boolean;
   slow: boolean;
   retrying: boolean;
+  /** Perfil y cribado ya en la caché (de esta sesión o restaurados del móvil). */
+  cached?: boolean;
+  /** Leyendo la caché guardada en el móvil (unos ms; con tope de 3 s en lib/query-persist.ts). */
+  restoring?: boolean;
 }): GateView {
+  // Mientras se lee la caché, ninguna consulta pide nada todavía y las pantallas verían «sin datos
+  // y sin cargar» (y enseñarían su error): esqueleto, también en /training.
+  if (args.restoring) return "skeleton";
   const training = !!args.pathname && (args.pathname === "/training" || args.pathname.startsWith("/training/"));
   if (training) return "children";
   if (args.incomplete) return "skeleton"; // redirigiendo a /onboarding
+  if (args.cached) return "children";
   if (args.isError) return args.retrying ? "waking" : "error";
   if (args.isLoading) return args.slow ? "waking" : "skeleton";
   return "children";
@@ -109,11 +121,15 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { data: profile, isLoading, isError, isFetching, error, refetch } = useProfile();
   const { data: screening, isLoading: screeningLoading } = useScreening();
+  // Mientras se lee la caché guardada en el móvil (unos ms), ni se pide nada ni se decide nada.
+  const restoring = useIsRestoring();
+  const cached = !!profile && !!screening;
   // Sin datos básicos, sin SCOFF o sin la pregunta de síntomas cardiacos, se vuelve al paso
   // del onboarding que falta (spec §8.1). El PAR-Q+ no bloquea: la Home lo recuerda.
   const incomplete = !!profile && !!screening && !isOnboardingComplete(profile, screening.values);
-  const loading = isLoading || screeningLoading;
-  const { slow, retrying } = useWakeRetry({ loading, isError, isFetching, error, refetch });
+  const loading = restoring || isLoading || screeningLoading;
+  // Con datos guardados no hay pantalla de espera ni reintento del gate: el refresco va por detrás.
+  const { slow, retrying } = useWakeRetry({ loading: loading && !cached, isError: isError && !cached, isFetching, error, refetch });
 
   useEffect(() => {
     if (incomplete) router.replace("/onboarding");
@@ -136,7 +152,7 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     else if (legacy && profile.goal) localStorage.removeItem(LEGACY_GOAL_KEY);
   }, [profile, update]);
 
-  const view = gateView({ pathname, isLoading: loading, isError, incomplete, slow, retrying });
+  const view = gateView({ pathname, isLoading: loading, isError, incomplete, slow, retrying, cached, restoring });
   if (view === "children") return <>{children}</>;
   if (view === "skeleton") {
     return (

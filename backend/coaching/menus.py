@@ -35,7 +35,7 @@ from . import kitchen
 from .bridge.adapters import to_coach_profile
 from .bridge.reasons import Reason
 from .models import CatalogueProduct, MealPlan, Recipe, Tastes
-from .targets import reasons_data, rule_refs, targets_data
+from .targets import reasons_data, rule_refs, rule_refs_by_name, targets_data
 from .views import engine_info
 
 MEALS = ("breakfast", "lunch", "dinner", "snack")
@@ -117,9 +117,9 @@ def tastes_get(user) -> Tastes:
     return Tastes.objects.get_or_create(profile=user.profile)[0]
 
 
-def coach_tastes_for(user) -> coach_tastes.Tastes:
-    """`coach.tastes.Tastes` desde la BD, con las valoraciones de `Recipe`."""
-    row = tastes_get(user)
+def coach_tastes_for(user, row: Tastes | None = None) -> coach_tastes.Tastes:
+    """`coach.tastes.Tastes` desde la BD, con las valoraciones de `Recipe` (`row`: los gustos ya leídos)."""
+    row = row or tastes_get(user)
     ratings = [
         coach_tastes.Rating(r.dish, r.rating, r.rated_on, r.source_url, r.note)
         for r in Recipe.objects.filter(profile=user.profile)
@@ -147,7 +147,7 @@ def tastes_update(user, values: dict) -> Tastes:
 
 def tastes_data(user) -> dict:
     row = tastes_get(user)
-    current = coach_tastes_for(user)
+    current = coach_tastes_for(user, row)
     return {
         **{f: getattr(row, f) for f in TASTE_FIELDS},
         "missing": [f for f in ASKED if getattr(row, f) is None],
@@ -577,7 +577,7 @@ def item_out(text: str, table: list[foods.Food], lang: str) -> dict:
 
 
 def _rules_out(targets: dict, lang: str) -> dict:
-    return {name: rule_refs(keys, lang) for name, keys in (targets.get("rules") or {}).items()}
+    return rule_refs_by_name(targets.get("rules") or {}, lang)
 
 
 def plan_data(plan: MealPlan, user, lang: str) -> dict:

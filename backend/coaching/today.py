@@ -90,8 +90,10 @@ def check_day(day: date, today: date) -> None:
         raise ValidationError({"date": f"at most {MAX_PAST_DAYS} days back"})
 
 
-def _grade(key: str) -> str | None:
-    return KnowledgeRule.objects.filter(key=key).values_list("grade", flat=True).first() or None
+def _grades(*keys: str) -> dict[str, str | None]:
+    """Los grados de varias reglas en una sola consulta."""
+    found = dict(KnowledgeRule.objects.filter(key__in=keys).values_list("key", "grade"))
+    return {k: found.get(k) or None for k in keys}
 
 
 # ---------------------------------------------------------------- plan del día
@@ -395,6 +397,7 @@ def cardio_for(user, day: date) -> dict:
     today_sessions = [s for a, s in zip(sports, out) if local_day(profile, a.started_at) == day]
     key = _key(rules.WEEKLY_BASELINE)
     effort_key = _key(EFFORT_SCALE)
+    grades = _grades(key, effort_key)
     return {
         "sessions": today_sessions,
         "week": {
@@ -405,9 +408,9 @@ def cardio_for(user, day: date) -> dict:
             "mma_minutes": mma_minutes,
             "mma_convention": "fightlab" if mma_minutes else None,
             "rule_key": key,
-            "grade": _grade(key),
+            "grade": grades[key],
             "vigorous_rule_key": effort_key,
-            "vigorous_grade": _grade(effort_key),
+            "vigorous_grade": grades[effort_key],
         },
         "types": [{"key": k, "vigorous": v} for k, v in CARDIO_TYPES.items()],
     }

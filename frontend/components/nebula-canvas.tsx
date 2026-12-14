@@ -9,24 +9,54 @@ import { useEffect, useRef } from "react";
  * sobre niebla (claro), y concentrado en los laterales.
  * Render a baja resolución (la nebulosa es difusa) para ir ligero en móvil.
  * Si WebGL no está disponible, no pinta nada y queda el fallback CSS de detrás.
+ *
+ * En GPU de móvil (Mali, prueba en un Honor) se veía a bloques y con cortes horizontales:
+ * - el ruido usaba `fract(sin(x) * 43758)` con coordenadas que crecían sin fin con el tiempo, y el
+ *   `sin` de números grandes en esas GPU pierde la precisión: bloques. Ahora el hash no usa `sin`,
+ *   la rejilla del ruido se repite cada WRAP celdas (las coordenadas no pasan de ahí) y el tiempo
+ *   va y vuelve suave dentro de un margen corto (`flowTime`): nada crece aunque la app siga abierta;
+ * - se pedía `highp` sin mirar si la GPU lo tiene: ahora se pregunta (getShaderPrecisionFormat) y,
+ *   sin él, se usa `mediump` con una rejilla más corta;
+ * - cada cambio de alto de la ventana (la barra de Chrome que sube y baja mientras carga una
+ *   página) reasignaba el lienzo y lo dejaba en negro hasta el siguiente fotograma: ahora solo se
+ *   reasigna si cambia el ancho o el alto cambia mucho, y se pinta en el acto;
+ * - un poco de tramado quita las bandas de 8 bits en los degradados oscuros.
  */
-const FRAG = `
-precision highp float;
+
+/** Fragment shader con la precisión que tenga la GPU. Con `mediump` la rejilla del ruido se
+    repite antes (16 celdas) para que las coordenadas sigan siendo pequeñas. */
+export function fragmentSource(highp: boolean): string {
+  return `
+precision ${highp ? "highp" : "mediump"} float;
+#define WRAP ${highp ? "64.0" : "16.0"}
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uLight;   // 0 = oscuro, 1 = claro
 
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Hash sin seno (Dave Hoskins): estable en GPU de móvil
+float hash(vec2 p){
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+// Ruido de valor periódico: la rejilla se repite cada WRAP celdas
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  float a = hash(i), b = hash(i + vec2(1.0, 0.0));
-  float c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
+  vec2 i0 = mod(i, WRAP), i1 = mod(i + 1.0, WRAP);
+  float a = hash(i0), b = hash(vec2(i1.x, i0.y));
+  float c = hash(vec2(i0.x, i1.y)), d = hash(i1);
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 float fbm(vec2 p){
   float v = 0.0, a = 0.5;
-  for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+  p = mod(p, WRAP);
+  for (int i = 0; i < 5; i++) {
+    v += a * noise(p);
+    // El ruido se repite cada WRAP: llevar p a [0, WRAP) no cambia nada y lo mantiene pequeño
+    p = mod(p * 2.03, WRAP);
+    a *= 0.5;
+  }
   return v;
 }
 
@@ -44,9 +74,9 @@ void main(){
   f = clamp(f * 1.25, 0.0, 1.0);
 
   // Intensidad: concentrar en los laterales y suavizar arriba/abajo
-  float sides = pow(abs(uv.x - 0.5) * 2.0, 1.35);
+  float sides = pow(abs(uv.x - 0.5) * 2.0 + 1e-4, 1.35);
   float vert  = smoothstep(0.05, 0.5, uv.y) * (1.0 - smoothstep(0.6, 1.05, uv.y));
-  float intensity = pow(f, 1.6) * (0.35 + 0.95 * sides) * (0.55 + 0.55 * vert);
+  float intensity = pow(f + 1e-4, 1.6) * (0.35 + 0.95 * sides) * (0.55 + 0.55 * vert);
 
   vec3 outc;
   if (uLight < 0.5) {
@@ -69,9 +99,38 @@ void main(){
     outc = mix(fog, col, clamp(intensity * 0.55, 0.0, 0.6));
   }
 
+  // Tramado de ±0,5/255 contra las bandas de 8 bits
+  outc += (hash(mod(gl_FragCoord.xy, 256.0)) - 0.5) / 255.0;
   gl_FragColor = vec4(outc, 1.0);
 }
 `;
+}
+
+/** Medio periodo del vaivén del tiempo (s). */
+export const FLOW_PERIOD_S = 240;
+
+/**
+ * Tiempo del flujo, acotado: va y vuelve suave (coseno) entre 0 y 2·FLOW_PERIOD_S/π en vez de
+ * crecer sin fin. A media vuelta avanza 1 unidad/s, como antes; a la velocidad del shader (0,06)
+ * el giro de sentido no se nota.
+ */
+export function flowTime(seconds: number): number {
+  const amp = FLOW_PERIOD_S / Math.PI;
+  return amp * (1 - Math.cos((Math.PI * seconds) / FLOW_PERIOD_S));
+}
+
+/** Escala del lienzo frente a los px CSS: la nebulosa es difusa y el navegador la suaviza al
+    estirarla. Algo más que antes (0,6) en pantallas densas, sin pasar de 0,85 (rendimiento). */
+export function renderScale(dpr: number): number {
+  return Math.min(0.85, Math.max(0.6, dpr * 0.3));
+}
+
+/** ¿Hay que reasignar el lienzo? Solo si cambia el ancho o el alto cambia más de un 15 %: la barra
+    de direcciones de Chrome que sube y baja solo estira un poco lo que ya hay. */
+export function needsResize(cur: { w: number; h: number }, next: { w: number; h: number }): boolean {
+  if (cur.w !== next.w) return true;
+  return Math.abs(next.h - cur.h) > cur.h * 0.15;
+}
 
 const VERT = `
 attribute vec2 p;
@@ -108,11 +167,19 @@ export function NebulaCanvas({ theme }: { theme?: NebulaTheme } = {}) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const gl = canvas.getContext("webgl", { antialias: false, alpha: false });
+    const gl = canvas.getContext("webgl", {
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+      powerPreference: "low-power",
+    });
     if (!gl) return;
 
+    // highp solo si la GPU lo tiene en el fragment shader (si no, ni compilaría)
+    const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
     const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+    const fs = compile(gl, gl.FRAGMENT_SHADER, fragmentSource(!!hp && hp.precision > 0));
     if (!vs || !fs) return;
 
     const prog = gl.createProgram();
@@ -134,29 +201,51 @@ export function NebulaCanvas({ theme }: { theme?: NebulaTheme } = {}) {
     const uLight = gl.getUniformLocation(prog, "uLight");
     let light = (theme ?? pageTheme()) === "light";
 
-    const SCALE = 0.6; // render a baja resolución (nebulosa difusa => barato)
-    const resize = () => {
-      const w = Math.max(1, Math.floor(window.innerWidth * SCALE));
-      const h = Math.max(1, Math.floor(window.innerHeight * SCALE));
-      canvas.width = w;
-      canvas.height = h;
-      gl.viewport(0, 0, w, h);
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     let start = 0;
-    const render = (ts: number) => {
-      if (!start) start = ts;
-      const t = reduce ? 12 : (ts - start) / 1000;
+    let last = 0;
+    // Con movimiento reducido, un fotograma quieto (el mismo de siempre)
+    let elapsed = reduce ? 12 : 0;
+    const draw = () => {
       gl.uniform2f(uRes, canvas.width, canvas.height);
-      gl.uniform1f(uTime, t);
+      gl.uniform1f(uTime, reduce ? elapsed : flowTime(elapsed));
       gl.uniform1f(uLight, light ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    // A ~30 fps: es un fondo que se mueve despacio y así la GPU del móvil va desahogada
+    const FRAME_MS = 1000 / 30;
+    const render = (ts: number) => {
+      if (!reduce) {
+        if (!start) start = ts;
+        if (last && ts - last < FRAME_MS - 2) {
+          raf = requestAnimationFrame(render);
+          return;
+        }
+        last = ts;
+        elapsed = (ts - start) / 1000;
+      }
+      draw();
       if (!reduce) raf = requestAnimationFrame(render);
     };
+
+    // Render a baja resolución (nebulosa difusa => barato); el navegador la suaviza al estirarla
+    const resize = (force = false) => {
+      const scale = renderScale(window.devicePixelRatio || 1);
+      const next = {
+        w: Math.max(1, Math.floor(window.innerWidth * scale)),
+        h: Math.max(1, Math.floor(window.innerHeight * scale)),
+      };
+      if (!force && !needsResize({ w: canvas.width, h: canvas.height }, next)) return;
+      canvas.width = next.w;
+      canvas.height = next.h;
+      gl.viewport(0, 0, next.w, next.h);
+      draw(); // reasignar el lienzo lo borra: se pinta ya, sin esperar al siguiente fotograma
+    };
+    resize(true);
+    const onResize = () => resize();
+    window.addEventListener("resize", onResize);
+
     raf = requestAnimationFrame(render);
 
     // Sin tema fijo, sigue a <html data-theme>. Con movimiento reducido no hay
@@ -174,7 +263,7 @@ export function NebulaCanvas({ theme }: { theme?: NebulaTheme } = {}) {
     return () => {
       cancelAnimationFrame(raf);
       observer?.disconnect();
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
       const ext = gl.getExtension("WEBGL_lose_context");
       ext?.loseContext();
     };

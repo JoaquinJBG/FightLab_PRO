@@ -48,7 +48,7 @@ test("pesaje en la BD: se guarda en el servidor, sobrevive a recargar y ya no us
   // Biometría y Coach leen el servidor: ya no se refleja nada en localStorage
   expect(await page.evaluate(() => localStorage.getItem("flp_weigh"))).toBeNull();
   await page.goto("/nutrition");
-  await expect(page.getByTestId("weigh-card")).toContainText("Objetivo 70 kg");
+  await expect(page.getByTestId("weigh-card")).toContainText("70 kg · ahora");
 });
 
 test("SCOFF positivo: Perder bloqueado y nada de pesaje en Nutrición, pesaje ni Home", async ({ page }) => {

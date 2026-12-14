@@ -24,4 +24,13 @@ describe("catálogos es/en", () => {
       expect(flat, name).not.toContain('""');
     }
   });
+
+  it("no mandan a rutas viejas de Perfil ni enseñan textos internos (LLM simulado)", () => {
+    // Mi cocina está en Ajustes del menú y Mi IA en la cabecera del Coach: los textos enlazan allí.
+    for (const [name, cat] of [["es", es], ["en", en]] as const) {
+      const flat = JSON.stringify(cat);
+      expect(flat, name).not.toMatch(/Perfil →|Profile →|Perfil ->|Profile ->/);
+      expect(flat, name).not.toMatch(/LLM/);
+    }
+  });
 });

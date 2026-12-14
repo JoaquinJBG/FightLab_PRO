@@ -148,6 +148,25 @@ describe("EvidenceSheet", () => {
     expect(screen.queryByTestId("evidence-sheet")).toBeNull();
   });
 
+  it("va en un portal fuera de la tarjeta, opaco, y se cierra con Escape o tocando fuera", async () => {
+    mockRule(RULE);
+    const { container } = renderChip("en", { ruleKey: KEY, grade: "moderate" });
+    fireEvent.click(screen.getByTestId("evidence-chip"));
+    const sheet = await screen.findByTestId("evidence-sheet");
+    // Fuera del árbol del chip: un `.glass` (backdrop-filter) no puede hacerle de bloque contenedor.
+    expect(container.contains(sheet)).toBe(false);
+    expect(screen.getByTestId("evidence-overlay").parentElement).toBe(document.body);
+    expect(sheet.className).toContain("bg-surface");
+    expect(sheet.className).not.toContain("glass");
+    expect(document.activeElement).toBe(screen.getByTestId("evidence-close"));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("evidence-sheet")).toBeNull();
+    fireEvent.click(screen.getByTestId("evidence-chip"));
+    await screen.findByTestId("evidence-sheet");
+    fireEvent.click(screen.getByTestId("evidence-backdrop"));
+    expect(screen.queryByTestId("evidence-sheet")).toBeNull();
+  });
+
   it("si la regla no carga, lo dice", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }));
     renderChip("en", { ruleKey: KEY, grade: "moderate" });
