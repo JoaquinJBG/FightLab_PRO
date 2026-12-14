@@ -4,6 +4,7 @@ import { ServerWarmup } from "@/components/server-warmup";
 import { StateRejectedNotice } from "@/components/state-rejected-notice";
 import { OfflineNotice } from "@/components/offline-notice";
 import { WeighMigrate } from "@/components/weigh-migrate";
+import { ShellPrefetch } from "@/components/shell-prefetch";
 
 export default function ShellLayout({
   children,
@@ -19,6 +20,7 @@ export default function ShellLayout({
         <OnboardingGate>{children}</OnboardingGate>
       </main>
       <WeighMigrate />
+      <ShellPrefetch />
       <TabBar />
     </div>
   );
