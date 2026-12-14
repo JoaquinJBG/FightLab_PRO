@@ -5,7 +5,7 @@
 // de la semana va hacia los 150 min de "Weekly baseline dose" (el vigoroso cuenta doble). Cada
 // escritura devuelve el día entero, que sustituye al que había en caché.
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { patchField, type OfflineMeta } from "./offline";
 import { z } from "zod";
 import { hydrateUserStatePrefix } from "./user-state";
@@ -147,11 +147,13 @@ async function send(path: string, method: string, body?: unknown): Promise<Today
   return todayState.parse(data);
 }
 
+export const todayQuery = queryOptions<TodayState>({
+  queryKey: ["today"],
+  queryFn: () => send(BASE, "GET"),
+});
+
 export function useToday() {
-  return useQuery<TodayState>({
-    queryKey: ["today"],
-    queryFn: () => send(BASE, "GET"),
-  });
+  return useQuery(todayQuery);
 }
 
 /* `key` y `field` (F5, sin conexión): sin red la mutación queda en pausa, y otra nueva del mismo
