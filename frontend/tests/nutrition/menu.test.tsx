@@ -4,7 +4,7 @@ import MenuPage from "@/app/(shell)/nutrition/menu/page";
 import MenuSettingsPage from "@/app/(shell)/nutrition/menu/settings/page";
 import AddFoodPage from "@/app/(shell)/nutrition/add/page";
 import { CATALOGS, TARGETS, mockApi, renderApp } from "../support/app";
-import { splitWords, type Menu, type MenuState } from "@/lib/menu";
+import { MENU_CACHE_KEY, menuLabel, readCachedMenu, splitWords, type Menu, type MenuState } from "@/lib/menu";
 
 // Fase 8: pantalla "Menú y compra". El servidor propone y el motor comprueba; aquí se pinta con
 // el estado de cada objetivo, su chip de evidencia, los días rechazados y la lista de la compra.
@@ -159,8 +159,9 @@ describe.each(["es", "en"] as const)("Menú y compra (%s)", (locale) => {
     expect(screen.queryByTestId("tastes-form")).toBeNull();
     expect(screen.queryByTestId("products-card")).toBeNull();
     expect(screen.queryByTestId("menu-kitchen-link")).toBeNull();
-    // Compacto: chips «Preparar menú» e «Importar» en la cabecera, sin la tarjeta de IA ni texto de intro
-    expect(screen.getByTestId("menu-prepare")).toBeTruthy();
+    // Compacto: chips «Preparar menú» e «Importar» en la cabecera, sin la tarjeta de IA ni texto de intro.
+    // (La copia del dispositivo que dejó Ajustes sale primero, sin «Preparar»; llega al refrescar.)
+    expect(await screen.findByTestId("menu-prepare")).toBeTruthy();
     expect(screen.getByTestId("menu-import-chip")).toBeTruthy();
     expect(screen.queryByTestId("menu-form")).toBeNull();
     expect(screen.queryByTestId("menu-ai-copy")).toBeNull();
@@ -240,6 +241,82 @@ describe("Añadir comida busca en la tabla del motor", () => {
     const hits = await screen.findAllByTestId("food-hit");
     expect(hits[0].textContent).toContain("120 kcal/100g");
     expect(hits[1].textContent).toContain(CATALOGS.en.nutrition.add.search.noData);
+  });
+});
+
+describe("Arreglos del menú en el móvil", () => {
+  it("menuLabel: fechas ISO con el formato del idioma y, sin título, «Menú del 2 nov»", () => {
+    const fallback = (start: string) => CATALOGS.es.menu.header.option.replace("{start}", start);
+    expect(menuLabel("", "2026-11-02", "es", fallback)).toBe("Menú del 2 nov");
+    expect(menuLabel("Semana 2026-11-02", "2026-11-02", "en", () => "")).toBe("Semana 2 Nov");
+    expect(menuLabel("Mi menú", "2026-11-02", "es", fallback)).toBe("Mi menú");
+  });
+
+  it("el selector de menús guardados no enseña fechas ISO", async () => {
+    const menus = [
+      { id: 3, title: "", start_date: "2026-11-02", end_date: null, source: "generated", origin: "auto", menu_id: null },
+      { id: 2, title: "", start_date: "2026-10-26", end_date: null, source: "generated", origin: "auto", menu_id: null },
+    ];
+    mockApi({ "/api/proxy/coach/menu": { body: state({ menus }) }, "/api/proxy/coach/products": { body: { products: [] } } });
+    renderApp(<MenuPage />, "es");
+    const picker = await screen.findByTestId("menu-picker");
+    const labels = [...picker.querySelectorAll("option")].map((o) => o.textContent);
+    expect(labels).toEqual(["Menú del 2 nov", "Menú del 26 oct"]);
+    expect(picker.textContent).not.toMatch(/\d{4}-\d{2}/);
+  });
+
+  it("una sola etiqueta de origen y nada de «LLM simulado»", async () => {
+    mockApi({ "/api/proxy/coach/menu": { body: state() }, "/api/proxy/coach/products": { body: { products: [] } } });
+    renderApp(<MenuPage />, "es");
+    const header = await screen.findByTestId("menu-header");
+    expect(within(header).getByTestId("menu-origin").textContent).toBe(CATALOGS.es.menu.header.origin.auto);
+    expect(header.textContent).not.toContain(CATALOGS.es.menu.header.source.generated);
+    expect(document.body.textContent).not.toMatch(/LLM|simulad/i);
+  });
+
+  it("el aviso de Mi cocina enlaza a la pantalla, sin rutas viejas de Perfil", async () => {
+    const session = { date: "2026-10-29", dishes: [], eve: [], timeline: [], total_min: 60, appliances: [], missing: [], rebuilt: false, checked: false, rules: [] };
+    const menu: Menu = { ...MENU, batch_sessions: [session] };
+    mockApi({ "/api/proxy/coach/menu": { body: state({ menu }) }, "/api/proxy/coach/products": { body: { products: [] } } });
+    renderApp(<MenuPage />, "es");
+    const hint = await screen.findByTestId("menu-kitchen-hint");
+    expect(within(hint).getByRole("link").getAttribute("href")).toBe("/profile/kitchen");
+    expect(hint.textContent).not.toContain("Perfil →");
+  });
+
+  it("la grasa del menú dice el mínimo y el objetivo del día (el de Nutrición)", async () => {
+    const menu = { ...MENU, targets: { ...MENU.targets, fat_min_g: 64, fat_g: 80.4 } };
+    mockApi({ "/api/proxy/coach/menu": { body: state({ menu }) }, "/api/proxy/coach/products": { body: { products: [] } } });
+    renderApp(<MenuPage />, "es");
+    await screen.findByTestId("menu-day");
+    const fat = screen.getAllByTestId("menu-target").find((x) => x.dataset.key === "fat_g")!;
+    expect(fat.textContent).toContain("Grasa: mínimo 64 g (objetivo del día 80 g)");
+  });
+
+  it("con una copia en el dispositivo, el menú sale al momento y «Preparar» espera al servidor", async () => {
+    localStorage.setItem(MENU_CACHE_KEY, JSON.stringify(state()));
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const isMenu = String(input).startsWith("/api/proxy/coach/menu");
+      if (isMenu) await gate;
+      return { ok: true, status: 200, json: async () => (isMenu ? state() : { products: [] }) } as Response;
+    }));
+    renderApp(<MenuPage />, "es");
+    expect(screen.getByTestId("menu-day")).toBeTruthy(); // sin esperar a la red
+    expect(screen.getByTestId("menu-refreshing")).toBeTruthy();
+    expect(screen.queryByTestId("menu-prepare")).toBeNull();
+    release();
+    expect(await screen.findByTestId("menu-prepare")).toBeTruthy();
+    expect(screen.queryByTestId("menu-refreshing")).toBeNull();
+  });
+
+  it("sin copia, un esqueleto en vez de «Cargando…» y la copia se guarda al llegar", async () => {
+    mockApi({ "/api/proxy/coach/menu": { body: state() }, "/api/proxy/coach/products": { body: { products: [] } } });
+    renderApp(<MenuPage />, "es");
+    expect(screen.getByTestId("menu-loading")).toBeTruthy();
+    await screen.findByTestId("menu-day");
+    expect(readCachedMenu()?.menu?.id).toBe(MENU.id);
   });
 });
 

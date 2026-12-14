@@ -356,11 +356,11 @@
     "staleWeightCta": "Log weight",
     "weigh": {
       "title": "Goal and weigh-in",
-      "setup": "Set your goal weight and date",
-      "goalLine": "Goal {target} kg · {current} kg now",
+      "setup": "Set weight and date",
+      "goalLine": "{target} kg · now {current} kg",
       "goalOnly": "Goal {target} kg",
       "countdown": "{days, plural, =0 {Weigh-in today} one {Weigh-in in # day} other {Weigh-in in # days}}",
-      "goalsLine": "Your goal and how it is worked out"
+      "goalsLine": "How it is worked out"
     },
     "targets": {
       "loading": "Calculating your targets…",
@@ -497,7 +497,7 @@
     "noTargetsNote": "Without your details we don't calculate targets, but everything you log still counts.",
     "menuCard": {
       "title": "Menu and shopping",
-      "body": "Meals for several days and the list"
+      "body": "Meals and shopping"
     },
     "source": {
       "menu": "From the menu: marked “Done” in Today (planned kcal)",
@@ -2407,7 +2407,8 @@
     "title": "Menu and shopping",
     "loading": "Loading…",
     "error": "Could not load the menu.",
-    "simulated": "Automatic, no AI. Numbers from the coach engine.",
+    "refreshing": "Updating the menu…",
+    "simulated": "No AI: numbers from the coach engine.",
     "engine": "Coach engine {sha}",
     "rateHint": "Tap a dish to rate it.",
     "blocked": {
@@ -2449,6 +2450,7 @@
       "kcal": "{kcal} kcal",
       "protein": "Protein: at least {g} g",
       "fat": "Fat: at least {g} g",
+      "fatWithTarget": "Fat: minimum {g} g (daily target {target} g)",
       "fibre": "Fibre: at least {g} g",
       "margin": "A day passes from your calorie target up to {pct}% above it",
       "noRepeat": "No dish comes back within {days} days",
@@ -2604,7 +2606,7 @@
     "header": {
       "range": "From {start} to {end}",
       "source": {
-        "generated": "Prepared by FightLab (simulated LLM and engine)",
+        "generated": "Prepared by FightLab",
         "json": "Imported (app JSON)",
         "yaml": "Imported (coach YAML)",
         "partediario": "Imported from the ParteDiario backup",
@@ -2612,7 +2614,7 @@
       },
       "others": "Saved menus",
       "option": "Menu from {start}",
-      "kitchenHint": "Fill in your equipment in Profile → My kitchen so the timeline only uses your appliances.",
+      "kitchenHint": "Fill in your equipment in <link>My kitchen</link> (Menu settings) so the timeline only uses your appliances.",
       "origin": {
         "user_ai": "Your AI",
         "auto": "Automatic",
@@ -2735,7 +2737,7 @@
       "cancel": "Cancel",
       "where": "Where: {info}",
       "askAgain": "Ask your AI to fix it following the format in the text you copied, and paste it again.",
-      "skillLink": "Have Claude Code on your PC? Prepare it with the skill (Profile → My AI)",
+      "skillLink": "Have Claude Code on your PC? Prepare it with the My AI skill",
       "errors": {
         "paste_empty": "Paste the JSON your AI gave you here.",
         "paste_not_json": "That is not valid JSON (line {line}, column {column}). Copy your AI's whole reply, from the first brace to the last.",
