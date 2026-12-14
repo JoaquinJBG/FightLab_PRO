@@ -86,6 +86,13 @@ def rule_refs(keys, lang: str) -> list[dict]:
     ]
 
 
+def rule_refs_by_name(groups: dict, lang: str) -> dict:
+    """`{nombre: rule_refs(claves)}` con dos consultas en total (una por grupo era 2 × grupos)."""
+    flat = rule_refs([k for keys in groups.values() for k in keys], lang)
+    by_key = {ref["key"]: ref for ref in flat}
+    return {name: [by_key[k] for k in _unique(keys) if k] for name, keys in groups.items()}
+
+
 def reasons_data(reasons: list[Reason], lang: str) -> list[dict]:
     grades = dict(KnowledgeRule.objects.filter(key__in={r.rule_key for r in reasons if r.rule_key}).values_list("key", "grade"))
     return [
@@ -249,7 +256,7 @@ def targets_data(user, today: date, lang: str) -> dict:
             "tdee_kcal": round(review.recalibrated_tdee),
             "held": held,
         } if review else None,
-        "rules": {name: rule_refs(keys, lang) for name, keys in rule_keys.items()},
+        "rules": rule_refs_by_name(rule_keys, lang),
         "reasons": reasons_data(reasons, lang),
     }
 
