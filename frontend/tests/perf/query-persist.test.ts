@@ -17,7 +17,10 @@ vi.mock("@/lib/push", () => ({ disablePush: vi.fn(async () => {}) }));
 
 import { PERSIST_KEY, persistOptions, resetPersistBlock, shouldPersistQuery } from "@/lib/query-persist";
 import { finishLogout, handleSessionExpired, performLogout, resetSessionExpiredGuard } from "@/lib/hooks";
-import { retryQuery } from "@/lib/query-provider";
+import { QueryProvider, retryQuery } from "@/lib/query-provider";
+import { createElement } from "react";
+import { render, screen } from "@testing-library/react";
+import { useQuery } from "@tanstack/react-query";
 
 const idb = createStore("flp-cache", "react-query");
 const stored = () => get<string>(PERSIST_KEY, idb);
@@ -97,6 +100,21 @@ describe("caché de datos guardada en el móvil", () => {
     await handleSessionExpired({ clear: () => {} }, nav);
     expect(nav).toHaveBeenCalledWith("/login?reason=expired");
     expect(await stored()).toBeUndefined();
+  });
+});
+
+describe("al abrir con la caché guardada", () => {
+  it("se pinta lo guardado y se vuelve a pedir aunque tenga menos de 30 s (la copia puede ir atrasada)", async () => {
+    await save(clientWith({ profile: { goal: "guardado" } }));
+    const queryFn = vi.fn(async () => ({ goal: "del servidor" }));
+    function Goal() {
+      const { data } = useQuery<{ goal: string }>({ queryKey: ["profile"], queryFn });
+      return createElement("p", null, data?.goal ?? "…");
+    }
+    render(createElement(QueryProvider, null, createElement(Goal)));
+    await screen.findByText("guardado");
+    await screen.findByText("del servidor");
+    expect(queryFn).toHaveBeenCalledTimes(1);
   });
 });
 
