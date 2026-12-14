@@ -969,7 +969,9 @@
         "rest": "Rest day: nothing to train today.",
         "gym": "Gym · session {session}",
         "cardio": "Cardio · {minutes} min",
-        "mma": "MMA"
+        "mma": "MMA",
+        "focus": "Gym · {focus}",
+        "fromWeek": "From “Your week” in Gym."
       },
       "registerCards": {
         "gym": "Gym",
@@ -1123,7 +1125,10 @@
       "savedOk": "Workout saved to your account.",
       "savedQueued": "Workout saved on this device: it will upload as soon as there's a connection.",
       "routinesLink": "Routines",
-      "recordsLink": "Records"
+      "recordsLink": "Records",
+      "startWithSession": "▶ Start workout · session {session}",
+      "weekFromPlan": "With an active plan, each day comes from your plan.",
+      "weekFromPlanLink": "See My week"
     },
     "gymSession": {
       "loading": "Loading…",
@@ -3046,7 +3051,10 @@
       "contactBlockedTitle": "No contact",
       "contactBlockedDetail": "Sparring, clinch, partner drills and live grappling are out until a clinician clears you.",
       "pausedTitle": "Paused exercise",
-      "pausedDetail": "No progression, and no load if nobody has assessed it."
+      "pausedDetail": "No progression, and no load if nobody has assessed it.",
+      "focus": "Gym, {focus}",
+      "fromWeek": "From “Your week” in Gym.",
+      "start": "Start"
     },
     "dayType": {
       "title": "What's on today",

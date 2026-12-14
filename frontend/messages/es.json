@@ -969,7 +969,9 @@
         "rest": "Descanso: hoy no toca entrenar.",
         "gym": "Gimnasio · sesión {session}",
         "cardio": "Cardio · {minutes} min",
-        "mma": "MMA"
+        "mma": "MMA",
+        "focus": "Gimnasio · {focus}",
+        "fromWeek": "Según «Tu semana» de Gimnasio."
       },
       "registerCards": {
         "gym": "Gimnasio",
@@ -1123,7 +1125,10 @@
       "savedOk": "Entreno guardado en tu cuenta.",
       "savedQueued": "Entreno guardado en este dispositivo: se subirá en cuanto haya conexión.",
       "routinesLink": "Rutinas",
-      "recordsLink": "Récords"
+      "recordsLink": "Récords",
+      "startWithSession": "▶ Empezar entreno · sesión {session}",
+      "weekFromPlan": "Con un plan activo, lo de cada día sale de tu plan.",
+      "weekFromPlanLink": "Ver Mi semana"
     },
     "gymSession": {
       "loading": "Cargando…",
@@ -3046,7 +3051,10 @@
       "contactBlockedTitle": "Sin contacto",
       "contactBlockedDetail": "Sparring, clinch, drills con compañero y grappling en vivo, fuera hasta el alta de un clínico.",
       "pausedTitle": "Ejercicio en pausa",
-      "pausedDetail": "Sin progresión, y sin carga si nadie la ha valorado."
+      "pausedDetail": "Sin progresión, y sin carga si nadie la ha valorado.",
+      "focus": "Gimnasio, {focus}",
+      "fromWeek": "Según «Tu semana» de Gimnasio.",
+      "start": "Empezar"
     },
     "dayType": {
       "title": "Qué toca hoy",

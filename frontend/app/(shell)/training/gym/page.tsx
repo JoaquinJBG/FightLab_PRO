@@ -16,15 +16,14 @@ import {
   type GymSession,
   type LiveGym,
 } from "@/lib/gym";
-import { useUserState } from "@/lib/user-state";
+import { useToday } from "@/lib/today";
+import { REST_FOCUS, gymStartHref, localWeekday, todayGym, useGymWeek } from "@/lib/today-training";
 import { useActivityHistory } from "@/lib/activity-history";
 import { TrainingCalendar } from "@/components/gym/TrainingCalendar";
 import { RejectedNotice } from "@/components/gym/RejectedNotice";
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const FOCI = ["Descanso", "Full body", "Empuje", "Tirón", "Pierna", "Torso", "Pecho", "Espalda", "Hombro", "Brazo", "Cardio"];
-
-const DEFAULT_WEEK: string[] = Array(7).fill("Descanso");
 
 // Historial del servidor (F17, F1 de raíz): la caché del navegador solo si el servidor no responde.
 const GYM_SOURCE = { fromServer: gymSessionFromServer, fromPending: gymSessionFromPending, local: loadGymSessions };
@@ -42,8 +41,11 @@ function GymInner() {
       ? t("today")
       : d.toLocaleDateString(locale, { day: "2-digit", month: "short" });
   }
-  const { value: savedWeek, setValue: setWeek } = useUserState<string[]>("gym_week", DEFAULT_WEEK);
-  const week = Array.isArray(savedWeek) && savedWeek.length === 7 ? savedWeek : DEFAULT_WEEK;
+  const { week, setWeek } = useGymWeek();
+  // Lo de hoy sale de la misma regla que Hoy y el hub (lib/today-training): con plan activo manda
+  // el plan; sin él, «Tu semana». Mientras `/coach/today` no responde, «Tu semana».
+  const { data: today } = useToday();
+  const plan = today?.plan;
   const [live, setLive] = useState<LiveGym | null>(null);
   const history = useActivityHistory<GymSession>("GYM", GYM_SOURCE, PAGE);
 
@@ -60,12 +62,8 @@ function GymInner() {
     } catch { /* noop */ }
   }, []);
 
-  const todayIdx = (new Date().getDay() + 6) % 7;
-  const todayFocus = week[todayIdx];
-  const startHref =
-    todayFocus && todayFocus !== "Descanso" && todayFocus !== "Cardio"
-      ? `/training/gym/session?focus=${encodeURIComponent(todayFocus)}`
-      : "/training/gym/session";
+  const todays = todayGym(plan, week, today?.weekday ?? localWeekday());
+  const startHref = gymStartHref(todays);
   function setDay(i: number, v: string) {
     const n = [...week];
     n[i] = v;
@@ -111,7 +109,11 @@ function GymInner() {
       {/* empezar entreno */}
       {!live && (
         <Link href={startHref} className="btn btn-primary mt-4 w-full">
-          {todayFocus && todayFocus !== "Descanso" ? t("startWithFocus", { focus: focusLabel(todayFocus) }) : t("start")}
+          {todays?.source === "plan"
+            ? t("startWithSession", { session: todays.session })
+            : todays?.source === "week"
+              ? t("startWithFocus", { focus: focusLabel(todays.focus) })
+              : t("start")}
         </Link>
       )}
 
@@ -154,23 +156,35 @@ function GymInner() {
         </div>
       )}
 
-      <div className="mt-5">
-        <p className="t-eyebrow text-muted">{t("yourWeek")}</p>
-        <div className="mt-2 flex flex-col gap-2">
-          {DAYS.map((d, i) => {
-            const rest = week[i] === "Descanso";
-            return (
-              <div key={d} className="glass flex items-center gap-3 p-3">
-                <span className={`stat w-10 text-sm ${rest ? "text-muted" : "text-neon"}`}>{t(`days.${d}`)}</span>
-                <select value={week[i]} onChange={(e) => setDay(i, e.target.value)} className={`${selectCls} flex-1`}>
-                  {FOCI.map((f) => <option key={f} value={f}>{focusLabel(f)}</option>)}
-                </select>
-              </div>
-            );
-          })}
+      {/* Con plan activo, lo de cada día sale de Mi semana: «Tu semana» no se usa y no se enseña
+          para no tener dos semanas que digan cosas distintas (los datos se quedan guardados). */}
+      {plan ? (
+        <div className="mt-5" data-testid="gym-week-from-plan">
+          <p className="t-eyebrow text-muted">{t("yourWeek")}</p>
+          <p className="t-body mt-2 text-xs text-muted">
+            {t("weekFromPlan")}{" "}
+            <Link href="/training/plan" className="text-neon underline">{t("weekFromPlanLink")}</Link>
+          </p>
         </div>
-        <p className="t-body mt-3 text-xs text-muted">{t("weekHint")}</p>
-      </div>
+      ) : (
+        <div className="mt-5">
+          <p className="t-eyebrow text-muted">{t("yourWeek")}</p>
+          <div className="mt-2 flex flex-col gap-2">
+            {DAYS.map((d, i) => {
+              const rest = week[i] === REST_FOCUS;
+              return (
+                <div key={d} className="glass flex items-center gap-3 p-3">
+                  <span className={`stat w-10 text-sm ${rest ? "text-muted" : "text-neon"}`}>{t(`days.${d}`)}</span>
+                  <select value={week[i]} onChange={(e) => setDay(i, e.target.value)} className={`${selectCls} flex-1`}>
+                    {FOCI.map((f) => <option key={f} value={f}>{focusLabel(f)}</option>)}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+          <p className="t-body mt-3 text-xs text-muted">{t("weekHint")}</p>
+        </div>
+      )}
     </div>
   );
 }

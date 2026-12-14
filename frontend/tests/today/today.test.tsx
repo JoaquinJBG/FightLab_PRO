@@ -101,7 +101,8 @@ describe("Hoy", () => {
     expect(plan.textContent).toContain("Gimnasio, sesión A");
     expect(plan.textContent).toContain("a las 18:00");
     expect(plan.textContent).toContain("Sentadilla · Press banca");
-    expect(within(plan).getByRole("link", { name: /Empezar la sesión A/ }).getAttribute("href")).toBe("/training/gym?plan=A");
+    // Empieza la sesión del plan, como el hub (antes iba a Gimnasio, que no leía `plan`)
+    expect(within(plan).getByRole("link", { name: /Empezar la sesión A/ }).getAttribute("href")).toBe("/training/gym/session?plan=A");
     // Se quita la lista entera de comidas del menú (está en Nutrición) y el botón Resumen
     expect(screen.queryByTestId("meals")).toBeNull();
     expect(screen.queryByRole("link", { name: /resumen/i })).toBeNull();
@@ -307,6 +308,17 @@ describe("Hoy", () => {
     expect(screen.queryByTestId("meals")).toBeNull();
     await openSheet("cardio");
     expect(screen.getByText("Hoy no hay cardio apuntado.")).toBeTruthy();
+  });
+
+  it("sin plan, lo que pone «Tu semana» de Gimnasio hoy (lo mismo que enseña Gimnasio)", async () => {
+    localStorage.setItem("flp_gym_week", JSON.stringify(["Descanso", "Descanso", "Descanso", "Full body", "Descanso", "Descanso", "Descanso"]));
+    api(day({ plan: null, day_type: null }));
+    renderApp(<TodayPage />);
+    const week = await screen.findByTestId("day-plan-week");
+    expect(week.textContent).toContain("Gimnasio, Full body");
+    expect(within(week).getByRole("link", { name: "Empezar" }).getAttribute("href")).toBe("/training/gym/session?focus=Full%20body");
+    expect(screen.queryByText("Sin plan: marca qué toca.")).toBeNull();
+    localStorage.removeItem("flp_gym_week");
   });
 
   it("los minutos de MMA llevan su etiqueta de convención", async () => {

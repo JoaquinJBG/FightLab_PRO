@@ -48,6 +48,18 @@ describe("hub de Entreno (en)", () => {
     expectClean(container);
   });
 
+  it("sin plan pero con «Tu semana» de Gimnasio: lo mismo que Gimnasio (no «Sin plan»)", async () => {
+    localStorage.setItem("flp_gym_week", JSON.stringify(["Full body", "Descanso", "Descanso", "Descanso", "Descanso", "Descanso", "Descanso"]));
+    today.value = { data: { plan: null, weekday: "mon" }, isLoading: false };
+    const { container } = renderEn(<TrainingHubPage />);
+    expect(await screen.findByText("Gym · Full body")).toBeTruthy();
+    expect(screen.getByTestId("hub-today").getAttribute("data-source")).toBe("week");
+    expect(screen.getByTestId("hub-today-start").getAttribute("href")).toBe("/training/gym/session?focus=Full%20body");
+    expect(screen.queryByText("No plan for this week.")).toBeNull();
+    expectClean(container);
+    localStorage.clear();
+  });
+
   it("día de descanso del plan: sin botón de empezar", () => {
     today.value = withPlan([]);
     renderEn(<TrainingHubPage />);
