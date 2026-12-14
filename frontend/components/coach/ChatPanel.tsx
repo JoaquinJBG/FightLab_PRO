@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CitedText, type Citation } from "@/components/evidence/CitedText";
-import { useVisualViewportBox } from "@/lib/viewport";
+import { useKeyboardOpen, useVisualViewportBox } from "@/lib/viewport";
 
 export type ChatMsg = { role: "coach" | "user"; text: string; citations?: Citation[] };
 
@@ -34,6 +34,9 @@ export function ChatPanel({
   const t = useTranslations("coach.chat");
   const [expanded, setExpanded] = useState(false);
   const box = useVisualViewportBox(expanded);
+  // Ampliado y sin teclado, el campo no puede quedar bajo la barra de gestos de Android
+  // (viewport-fit=cover): se deja el safe-area de abajo. Con el teclado, pegado a él.
+  const keyboardOpen = useKeyboardOpen();
   const listRef = useRef<HTMLDivElement>(null);
 
   // Siempre al final de la conversación: al llegar un mensaje, al ampliar y cuando el teclado
@@ -70,7 +73,9 @@ export function ChatPanel({
       aria-label={expanded ? t("heading") : undefined}
       className={
         expanded
-          ? "fixed inset-x-0 z-50 mx-auto flex w-full max-w-md flex-col bg-[#05070e] px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]"
+          ? `fixed inset-x-0 z-50 mx-auto flex w-full max-w-md flex-col bg-[#05070e] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] ${
+              keyboardOpen ? "pb-2" : "pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            }`
           : "glass mt-2 flex h-[min(62dvh,560px)] min-h-[320px] flex-col overflow-hidden p-3"
       }
       style={expanded ? { top: box?.top ?? 0, height: box ? box.height : "100dvh" } : undefined}

@@ -448,3 +448,15 @@ select.field option {
 /* Safe areas (PWA standalone) */
 .safe-top { padding-top: max(1rem, env(safe-area-inset-top)); }
 .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+
+/* Hueco al final de las pantallas con la barra de pestañas, que flota fija abajo. La barra mide
+   su altura real y la deja en --tabbar-h (TabBar); hasta entonces se usa su altura en CSS más la
+   safe-area de abajo: en Android con navegación por gestos y viewport-fit=cover, Chrome la
+   suma a la barra y un pb fijo se quedaba corto (el campo del chat del Coach quedaba debajo). */
+:root { --tabbar-fallback: calc(5.5rem + max(0.5rem, env(safe-area-inset-bottom))); }
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --tabbar-fallback: calc(3rem + max(0.5rem, env(safe-area-inset-bottom))); }
+}
+.pb-tabbar { padding-bottom: calc(var(--tabbar-h, var(--tabbar-fallback)) + 1rem); }
+/* Barras flotantes de una pantalla (descanso, guardar rutina): justo encima de la de pestañas */
+.above-tabbar { bottom: calc(var(--tabbar-h, var(--tabbar-fallback)) + 0.5rem); }

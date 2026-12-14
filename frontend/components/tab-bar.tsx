@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -35,9 +36,32 @@ export function TabBar() {
   // Con el teclado abierto la barra no sube encima de él (F4): se esconde hasta que se cierra.
   // En horizontal (poca altura) va compacta, solo con los iconos (F21).
   const keyboardOpen = useKeyboardOpen();
+  const navRef = useRef<HTMLElement>(null);
+
+  // La altura real de la barra (con el safe-area de abajo, el texto a otro tamaño o la barra
+  // compacta en horizontal) va a --tabbar-h: el hueco final de las pantallas (`.pb-tabbar`) la usa
+  // para que lo último quede siempre por encima. Escondida (teclado abierto) mide 0: se deja la
+  // última altura buena para que la página no salte.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const update = () => {
+      const h = Math.ceil(nav.getBoundingClientRect().height);
+      if (h > 0) root.style.setProperty("--tabbar-h", `${h}px`);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(nav);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--tabbar-h");
+    };
+  }, []);
 
   return (
     <nav
+      ref={navRef}
       data-testid="tab-bar"
       hidden={keyboardOpen}
       className={`fixed inset-x-0 bottom-0 z-40 justify-center ${keyboardOpen ? "hidden" : "flex"}`}

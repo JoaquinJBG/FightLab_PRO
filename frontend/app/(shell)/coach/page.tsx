@@ -34,6 +34,10 @@ import {
 
 type FbEntry = { id: string; useful: boolean; ts: number };
 
+// Chip pequeño de la cabecera (no `.btn`: su relleno no cabe al lado del titular en un móvil)
+const AI_CHIP =
+  "inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-[var(--fl-tonal-line)] bg-[var(--fl-tonal-bg)] px-3 text-xs font-semibold text-[var(--fl-tonal-fg)]";
+
 const REC_ICON = { load: BoltIcon, weigh: ScaleIcon, rest: MoonIcon, log: GloveIcon } as const;
 const TONE_COLOR = { warn: "#ffd25a", info: "#45e9ff", good: "#43e8a0" } as const;
 
@@ -213,16 +217,18 @@ export default function CoachPage() {
 
   return (
     <div className="pt-4">
-      <div className="flex items-center justify-between gap-2">
+      {/* El titular va solo en su línea (en minúsculas y grande no cabe al lado de los botones en
+          un móvil de ~400 px) y los accesos a la IA, como chips pequeños debajo. */}
+      <header>
         <div className="flex min-w-0 items-center gap-2">
           <span className="text-neon"><CoachIcon className="h-6 w-6" /></span>
-          <h1 className="t-display text-2xl text-ink">{t("title")}</h1>
+          <h1 data-testid="coach-title" className="t-display min-w-0 text-2xl text-ink">{t("title")}</h1>
         </div>
-        <div className="flex shrink-0 gap-1.5">
-          <Link href="/coach/menu-ai" data-testid="coach-menu-ai-link" className="btn btn-tonal btn-sm">{t("menuAi")}</Link>
-          <Link href="/profile/my-ai" data-testid="coach-my-ai-link" className="btn btn-tonal btn-sm">{t("myAi")}</Link>
-        </div>
-      </div>
+        <nav aria-label={t("aiLinks")} className="mt-2 flex flex-wrap gap-1.5">
+          <Link href="/coach/menu-ai" data-testid="coach-menu-ai-link" className={AI_CHIP}>{t("menuAi")}</Link>
+          <Link href="/profile/my-ai" data-testid="coach-my-ai-link" className={AI_CHIP}>{t("myAi")}</Link>
+        </nav>
+      </header>
 
       {/* Contexto real */}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -285,12 +291,12 @@ export default function CoachPage() {
                       <p className="t-label text-ink">{r.title}</p>
                       <p className="t-body mt-1 text-xs text-muted">{r.why}</p>
                       {r.rule !== undefined && <div className="mt-1.5"><EvidenceChip ruleKey={r.rule?.key} grade={r.rule?.grade} /></div>}
-                      <div className="mt-2.5 flex items-center gap-3">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
                         {r.action && (combat || !r.action.href.startsWith("/training/mma")) && (
-                          <Link href={r.action.href} className="btn btn-tonal btn-sm">{r.action.label} <ChevronRight className="h-3.5 w-3.5" /></Link>
+                          <Link href={r.action.href} className="btn btn-tonal btn-sm shrink-0 whitespace-nowrap">{r.action.label} <ChevronRight className="h-3.5 w-3.5" /></Link>
                         )}
                         {r.tone !== "good" && (
-                          <button onClick={() => dismiss(r.id)} className="t-label text-muted">{t("recs.dismiss")}</button>
+                          <button onClick={() => dismiss(r.id)} className="t-label whitespace-nowrap text-muted">{t("recs.dismiss")}</button>
                         )}
                         <span className="ml-auto flex items-center gap-1.5">
                           {voted === undefined ? (

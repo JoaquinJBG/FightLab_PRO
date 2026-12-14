@@ -250,7 +250,7 @@ export function RoutineEditor({ id, initial, folderId }: { id: number | null; in
       )}
 
       {/* Barra fija: guardar y empezar. Va por encima de la barra de pestañas. */}
-      <div className="fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 px-4">
+      <div className="above-tabbar fixed inset-x-0 z-40 px-4">
         <div className="glass mx-auto flex max-w-lg gap-2 p-2">
           <button
             type="button"
