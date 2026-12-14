@@ -28,4 +28,17 @@ describe("gateView", () => {
   test("/trainingfoo no cuenta como /training", () => {
     expect(gateView({ ...base, pathname: "/trainingfoo", isLoading: true })).toBe("skeleton");
   });
+
+  test("apertura rápida: con perfil y cribado guardados no espera ni enseña «Despertando…» aunque el refresco tarde o falle", () => {
+    const cached = { ...dashboard, cached: true };
+    expect(gateView({ ...cached, isLoading: true, slow: true })).toBe("children");
+    expect(gateView({ ...cached, isError: true })).toBe("children");
+    expect(gateView({ ...cached, isError: true, retrying: true })).toBe("children");
+    expect(gateView({ ...cached, incomplete: true })).toBe("skeleton"); // el onboarding manda igual
+  });
+
+  test("mientras se lee la caché del móvil (unos ms): esqueleto, también en /training", () => {
+    expect(gateView({ ...dashboard, restoring: true })).toBe("skeleton");
+    expect(gateView({ ...base, pathname: "/training/gym/session", restoring: true })).toBe("skeleton");
+  });
 });
