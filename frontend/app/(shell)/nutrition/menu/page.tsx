@@ -3,13 +3,13 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { NutritionIcon } from "@/components/icons";
 import { ReasonLine } from "@/components/plan/PlanView";
 import { MenuView, type MenuPart } from "@/components/menu/MenuView";
 import { ImportMenuCard } from "@/components/menu/ImportMenuCard";
 import { BottomSheet } from "@/components/today/BottomSheet";
-import { MEALS, useGenerateMenu, useMenu, type MealKey } from "@/lib/menu";
+import { MEALS, menuLabel, useGenerateMenu, useMenu, type MealKey } from "@/lib/menu";
 
 const DEFAULT_DAYS = 3;
 const TABS = ["menu", "shopping", "batch"] as const satisfies readonly MenuPart[];
@@ -29,7 +29,11 @@ function MenuScreen() {
   const params = useSearchParams();
   const raw = Number(params.get("id"));
   const selected = Number.isInteger(raw) && raw > 0 ? raw : null;
-  const state = useMenu(selected);
+  const locale = useLocale();
+  // Con `cached`, el último menú del dispositivo sale al momento mientras llega el del servidor.
+  const state = useMenu(selected, { cached: true });
+  // Copia del dispositivo o el menú anterior al cambiar: se ve, pero no se prepara otro con ella.
+  const stale = state.isPlaceholderData;
   const generate = useGenerateMenu();
   const [days, setDays] = useState(DEFAULT_DAYS);
   const [meals, setMeals] = useState<MealKey[]>([...MEALS]);
@@ -60,16 +64,31 @@ function MenuScreen() {
     </>
   );
 
-  if (state.isLoading) return <div className="pt-4">{header()}<p className="t-body mt-4 text-muted">{t("loading")}</p></div>;
+  // Sin copia en el dispositivo: esqueleto con la forma de la pantalla (cabecera usable) en vez de
+  // un «Cargando…» que bloquea.
+  if (state.isLoading) {
+    return (
+      <div className="pt-4" data-testid="menu-loading" aria-busy="true">
+        {header()}
+        <p className="sr-only">{t("loading")}</p>
+        <div className="glass mt-3 h-11 animate-pulse rounded-2xl" />
+        <div className="glass mt-4 h-24 animate-pulse" />
+        <div className="glass mt-4 h-40 animate-pulse" />
+      </div>
+    );
+  }
   if (state.isError || !state.data) return <div className="pt-4">{header()}<p className="t-body mt-4 text-bad">{t("error")}</p></div>;
 
   const { blocked, missing, menu, menus, max_days: maxDays } = state.data;
+  const refreshing = stale && (
+    <p data-testid="menu-refreshing" role="status" className="t-body mt-2 text-xs text-muted">{t("refreshing")}</p>
+  );
   const picker = menus.length > 1 && menu && (
-    <label className="glass mt-4 flex items-center justify-between gap-3 p-4">
+    <label className="glass mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
       <span className="t-label text-ink">{t("header.others")}</span>
-      <select data-testid="menu-picker" value={menu.id} onChange={(e) => pick(Number(e.target.value))} className="field max-w-[60%] px-3 py-2 text-sm">
+      <select data-testid="menu-picker" value={menu.id} onChange={(e) => pick(Number(e.target.value))} className="field min-w-0 max-w-full px-3 py-2 text-sm">
         {menus.map((m) => (
-          <option key={m.id} value={m.id}>{m.title || t("header.option", { start: m.start_date })}</option>
+          <option key={m.id} value={m.id}>{menuLabel(m.title, m.start_date, locale, (start) => t("header.option", { start }))}</option>
         ))}
       </select>
     </label>
@@ -80,6 +99,7 @@ function MenuScreen() {
     return (
       <div className="pt-4">
         {header()}
+        {refreshing}
         <section data-testid="menu-blocked" className="glass mt-4 p-4" style={{ borderColor: "#ff5a6e" }}>
           <p className="t-title text-ink">{t("blocked.title")}</p>
           <p className="t-body mt-1 text-sm text-muted">{t("blocked.body")}</p>
@@ -95,6 +115,7 @@ function MenuScreen() {
     return (
       <div className="pt-4">
         {header()}
+        {refreshing}
         <section data-testid="menu-missing" data-field={missing} className="glass neon-edge mt-4 p-4">
           <p className="t-body text-sm text-ink">{t("missing.body")}</p>
           <Link href={missing === "weight_kg" ? "/biometrics/new" : "/nutrition"} className="btn btn-tonal btn-sm mt-3">
@@ -111,7 +132,8 @@ function MenuScreen() {
 
   return (
     <div className="pt-4 pb-6">
-      {header(true)}
+      {header(!stale)}
+      {refreshing}
       <div role="tablist" aria-label={t("title")} className="glass mt-3 grid grid-cols-3 gap-1 rounded-2xl p-1">
         {TABS.map((x) => (
           <button
@@ -138,7 +160,7 @@ function MenuScreen() {
       {menu ? <MenuView menu={menu} part="menu" /> : (
         <section data-testid="menu-empty" className="glass mt-4 p-4 text-center">
           <p className="t-body text-sm text-muted">{t("empty")}</p>
-          <button type="button" data-testid="menu-empty-prepare" onClick={() => setSheet(true)} className="btn btn-primary mt-3 w-full">{t("prepare")}</button>
+          <button type="button" data-testid="menu-empty-prepare" onClick={() => setSheet(true)} disabled={stale} className="btn btn-primary mt-3 w-full disabled:opacity-60">{t("prepare")}</button>
         </section>
       )}
       </>}

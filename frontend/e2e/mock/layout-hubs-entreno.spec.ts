@@ -81,7 +81,7 @@ test("Nutrición: la portada cabe en 375×667 sin scroll", async ({ page }) => {
   await setup(page);
   await page.goto("/nutrition");
   await expect(page.getByTestId("kcal-today")).toContainText("/ 2600 kcal");
-  await expect(page.getByTestId("weigh-card")).toContainText("Objetivo 68,5 kg");
+  await expect(page.getByTestId("weigh-card")).toContainText("68,5 kg · ahora 70 kg");
   const { scroll, inner } = await noVerticalScroll(page);
   expect(scroll).toBeLessThanOrEqual(inner + 1);
 });

@@ -30,6 +30,48 @@ describe.each([
     expect(screen.getByText(cat.fibreLine.replace("{grams}", "25"))).toBeTruthy();
   });
 
+  it("las tres columnas de macros tienen la misma forma: nombre, cifra y barra", async () => {
+    mockApi(base());
+    renderApp(<NutritionPage />, locale);
+    await screen.findByText(/\/ 2600 kcal/);
+    const cols = within(screen.getByTestId("macros")).getAllByTestId("macro-col");
+    expect(cols).toHaveLength(3);
+    for (const c of cols) {
+      expect(Array.from(c.children).map((x) => x.tagName)).toEqual(["P", "P", "DIV"]);
+      expect(c.children[1].className).toContain("whitespace-nowrap");
+    }
+  });
+
+  it("«Calculando…» va dentro de la tarjeta de hoy y deja su hueco a la fibra (sin salto)", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const routes = base();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input).split("?")[0];
+      if (url === "/api/proxy/coach/targets") await gate;
+      const r = routes[url];
+      const body = r && typeof r !== "function" ? r.body : {};
+      return { ok: !!r, status: r ? 200 : 404, json: async () => body ?? {} } as Response;
+    }));
+    renderApp(<NutritionPage />, locale);
+    const loading = await screen.findByTestId("targets-loading");
+    const card = screen.getByTestId("macros").parentElement!;
+    expect(card.contains(loading)).toBe(true);
+    release();
+    await screen.findByText(/\/ 2600 kcal/);
+    expect(screen.queryByTestId("targets-loading")).toBeNull();
+    expect(card.textContent).toContain(cat.fibreLine.replace("{grams}", "25"));
+  });
+
+  it("los textos de las tarjetas de acceso no se cortan con «…»", async () => {
+    mockApi(base());
+    renderApp(<NutritionPage />, locale);
+    await screen.findByText(/\/ 2600 kcal/);
+    for (const id of ["menu-card", "weigh-card"]) {
+      expect(screen.getByTestId(id).querySelector(".truncate")).toBeNull();
+    }
+  });
+
   it("F19: todos los botones tienen nombre accesible", async () => {
     mockApi(base());
     const { container } = renderApp(<NutritionPage />, locale);
@@ -147,7 +189,7 @@ describe("bloqueos del servidor en Nutrición (spec §8.3)", () => {
     );
     renderApp(<NutritionPage />);
     const card = await screen.findByTestId("weigh-card");
-    await waitFor(() => expect(card.textContent).toContain("Objetivo 68,5 kg · 70 kg ahora"));
+    await waitFor(() => expect(card.textContent).toContain("68,5 kg · ahora 70 kg"));
   });
 
   it("con el déficit bloqueado la tarjeta de pesaje no da la distancia: solo la cuenta atrás", async () => {

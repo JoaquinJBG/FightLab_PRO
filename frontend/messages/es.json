@@ -356,11 +356,11 @@
     "staleWeightCta": "Registrar peso",
     "weigh": {
       "title": "Objetivo y pesaje",
-      "setup": "Configura tu peso objetivo y fecha",
-      "goalLine": "Objetivo {target} kg · {current} kg ahora",
+      "setup": "Fija peso y fecha",
+      "goalLine": "{target} kg · ahora {current} kg",
       "goalOnly": "Objetivo {target} kg",
       "countdown": "{days, plural, =0 {Pesaje hoy} one {Pesaje en # día} other {Pesaje en # días}}",
-      "goalsLine": "Tu objetivo y cómo se calcula"
+      "goalsLine": "Cómo se calcula"
     },
     "targets": {
       "loading": "Calculando tus objetivos…",
@@ -497,7 +497,7 @@
     "noTargetsNote": "Sin tus datos no calculamos objetivos: lo que registres sí se suma.",
     "menuCard": {
       "title": "Menú y compra",
-      "body": "Platos para varios días y la lista"
+      "body": "Platos y compra"
     },
     "source": {
       "menu": "Del menú: marcada «Hecha» en Hoy (kcal previstas)",
@@ -2413,7 +2413,8 @@
     "title": "Menú y compra",
     "loading": "Cargando…",
     "error": "No se pudo cargar el menú.",
-    "simulated": "Automático, sin IA. Números del motor del coach.",
+    "refreshing": "Actualizando el menú…",
+    "simulated": "Sin IA: números del motor del coach.",
     "engine": "Motor del coach {sha}",
     "rateHint": "Toca un plato para valorarlo.",
     "blocked": {
@@ -2455,6 +2456,7 @@
       "kcal": "{kcal} kcal",
       "protein": "Proteína: al menos {g} g",
       "fat": "Grasa: al menos {g} g",
+      "fatWithTarget": "Grasa: mínimo {g} g (objetivo del día {target} g)",
       "fibre": "Fibra: al menos {g} g",
       "margin": "Un día vale desde tu objetivo de kcal hasta un {pct} % más",
       "noRepeat": "Ningún plato se repite en {days} días",
@@ -2610,7 +2612,7 @@
     "header": {
       "range": "Del {start} al {end}",
       "source": {
-        "generated": "Preparado por FightLab (LLM simulado y motor)",
+        "generated": "Preparado por FightLab",
         "json": "Importado (JSON de la app)",
         "yaml": "Importado (YAML del coach)",
         "partediario": "Importado de la copia de ParteDiario",
@@ -2618,7 +2620,7 @@
       },
       "others": "Menús guardados",
       "option": "Menú del {start}",
-      "kitchenHint": "Rellena tu menaje en Perfil → Mi cocina para que el cronograma use solo tus aparatos.",
+      "kitchenHint": "Rellena tu menaje en <link>Mi cocina</link> (Ajustes del menú) para que el cronograma use solo tus aparatos.",
       "origin": {
         "user_ai": "IA del usuario",
         "auto": "Automático",
@@ -2741,7 +2743,7 @@
       "cancel": "Cancelar",
       "where": "Dónde: {info}",
       "askAgain": "Pídele a tu IA que lo corrija siguiendo el formato del texto que copiaste, y vuelve a pegarlo.",
-      "skillLink": "¿Tienes Claude Code en el PC? Prepáralo con la skill (Perfil → Mi IA)",
+      "skillLink": "¿Tienes Claude Code en el PC? Prepáralo con la skill de Mi IA",
       "errors": {
         "paste_empty": "Pega aquí el JSON que te ha devuelto tu IA.",
         "paste_not_json": "Eso no es un JSON válido (línea {line}, columna {column}). Copia la respuesta entera de tu IA, desde la primera llave hasta la última.",

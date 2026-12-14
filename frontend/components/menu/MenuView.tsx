@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { roundGrams } from "@/lib/nutrition";
 import { useTargets } from "@/lib/hooks";
 import { useState, type ReactNode } from "react";
@@ -15,6 +16,7 @@ import {
   RATINGS,
   downloadMenuPdf,
   MenuError,
+  menuLabel,
   useRateDish,
   type DayCheck,
   type Menu,
@@ -86,7 +88,12 @@ function Targets({ menu }: { menu: Menu }) {
     <Section title={t("title")} testId="menu-targets">
       {row("kcal", t("kcal", { kcal: f.n(tg.kcal) }), "kcal")}
       {row("protein_g", t("protein", { g: f.n(roundGrams(tg.protein_g)) }), "protein_g")}
-      {row("fat_g", t("fat", { g: f.n(roundGrams(tg.fat_min_g)) }), "fat_g")}
+      {/* Dos cifras distintas a propósito (coach/macros.py): el motor comprueba un mínimo de grasa
+          (`fat_min_g`: 20 % de las kcal o 0,5 g/kg) y Nutrición enseña el objetivo del día (`fat_g`:
+          25 % de las kcal). Se dicen las dos para que no parezca un error. */}
+      {row("fat_g", tg.fat_g != null && roundGrams(tg.fat_g) !== roundGrams(tg.fat_min_g)
+        ? t("fatWithTarget", { g: f.n(roundGrams(tg.fat_min_g)), target: f.n(roundGrams(tg.fat_g)) })
+        : t("fat", { g: f.n(roundGrams(tg.fat_min_g)) }), "fat_g")}
       {row("fibre_g", t("fibre", { g: f.n(roundGrams(tg.fibre_g)) }), "fibre_g")}
       {proteinNow !== null && proteinNow !== roundGrams(tg.protein_g) && (
         <p data-testid="menu-targets-changed" className="t-body text-xs text-muted">{t("changed", { g: f.n(proteinNow) })}</p>
@@ -353,13 +360,14 @@ function Header({ menu }: { menu: Menu }) {
   const f = useFormat();
   const last = menu.end_date ?? menu.days[menu.days.length - 1]?.date ?? menu.start_date;
   const origin = menu.origin ?? menuOrigin(menu.source);
+  const locale = useLocale();
   return (
     <section data-testid="menu-header" data-source={menu.source} data-origin={origin} className="glass mt-4 p-4">
-      {menu.title && <p className="t-title text-ink">{menu.title}</p>}
+      {menu.title && <p data-testid="menu-title" className="t-title break-words text-ink">{menuLabel(menu.title, menu.start_date, locale, () => "")}</p>}
       <p className="t-body text-xs text-muted first-letter:uppercase">{t("range", { start: f.date(menu.start_date), end: f.date(last) })}</p>
+      {/* Una sola etiqueta corta de origen (Automático, IA del usuario, Importado) */}
       <p className="mt-1 flex flex-wrap items-center gap-2">
         <span data-testid="menu-origin" data-origin={origin} className="badge badge-neon">{t(`origin.${origin}`)}</span>
-        <span className="t-label text-muted">{t(`source.${menu.source}`)}</span>
       </p>
       {menu.notes.length > 0 && (
         <ul className="mt-2 flex list-disc flex-col gap-0.5 pl-4">
@@ -367,7 +375,9 @@ function Header({ menu }: { menu: Menu }) {
         </ul>
       )}
       {!menu.kitchen_filled && menu.batch_sessions.length > 0 && (
-        <p data-testid="menu-kitchen-hint" className="t-body mt-2 text-xs text-warn">{t("kitchenHint")}</p>
+        <p data-testid="menu-kitchen-hint" className="t-body mt-2 text-xs text-warn">
+          {t.rich("kitchenHint", { link: (chunks) => <Link href="/profile/kitchen" className="underline">{chunks}</Link> })}
+        </p>
       )}
     </section>
   );
