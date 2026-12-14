@@ -27,7 +27,7 @@ export const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const PERSIST_KEY = "flp-rq";
 const DB_NAME = "flp-cache";
 const STORE_NAME = "react-query";
-const RESTORE_BUDGET_MS = 1_000;
+const RESTORE_BUDGET_MS = 3_000;
 const OWNER_KEY = "flp_owner_uid"; // lo fija claimDeviceOwner (lib/user-state.ts)
 
 /** Id del build (next.config.ts): cada despliegue empieza con la caché vacía, por si cambió la forma

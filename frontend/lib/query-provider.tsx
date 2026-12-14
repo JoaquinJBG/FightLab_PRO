@@ -57,7 +57,14 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
   // Se pinta al momento con los datos guardados en el móvil y se refresca en segundo plano.
   const [options] = useState(persistOptions);
   return (
-    <PersistQueryClientProvider client={client} persistOptions={options}>
+    <PersistQueryClientProvider
+      client={client}
+      persistOptions={options}
+      // Lo restaurado se enseña pero siempre se vuelve a pedir al montar: la copia guardada puede
+      // ser de antes del último cambio (se escribe como mucho una vez por segundo y una recarga
+      // corta la última escritura) aunque tenga menos de 30 s.
+      onSuccess={() => void client.invalidateQueries({ refetchType: "none" })}
+    >
       {children}
     </PersistQueryClientProvider>
   );

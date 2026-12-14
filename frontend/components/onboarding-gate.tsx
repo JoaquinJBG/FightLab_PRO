@@ -44,7 +44,7 @@ export function gateView(args: {
   retrying: boolean;
   /** Perfil y cribado ya en la caché (de esta sesión o restaurados del móvil). */
   cached?: boolean;
-  /** Leyendo la caché guardada en el móvil (unos ms; con tope en lib/query-persist.ts). */
+  /** Leyendo la caché guardada en el móvil (unos ms; con tope de 3 s en lib/query-persist.ts). */
   restoring?: boolean;
 }): GateView {
   // Mientras se lee la caché, ninguna consulta pide nada todavía y las pantallas verían «sin datos
