@@ -24,7 +24,7 @@ function RoutineEditInner({ id }: { id: string }) {
   const valid = numeric === null || (Number.isInteger(numeric) && numeric > 0);
   const { data, isLoading, isError } = useRoutine(valid ? numeric : null);
 
-  if (!valid || isError) {
+  if (!valid || (isError && !data)) {
     return (
       <div className="pt-4">
         <Link href="/training/routines" className="t-label text-muted">

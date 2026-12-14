@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 /**
  * Registra el service worker para que la app sea instalable como PWA.
- * No cachea datos (modo online); solo habilita la instalación y el modo standalone.
+ * Los datos no pasan por él (van en la caché de React Query, lib/query-persist.ts).
  */
 /** Donde la app deja su idioma para la página sin conexión del service worker (R4-3): la cookie
  * `flp_lang` es httpOnly y `public/offline.html` no la puede leer. */
@@ -26,7 +26,9 @@ export function ServiceWorkerRegister({ locale }: { locale?: string }) {
     if (window.location.protocol !== "https:" && window.location.hostname !== "localhost") {
       return; // los service workers requieren contexto seguro
     }
-    const register = () => navigator.serviceWorker.register("/sw.js").catch(() => {});
+    // En producción, los archivos con hash de /_next/static/ van primero a la caché (ver public/sw.js).
+    const url = process.env.NODE_ENV === "production" ? "/sw.js?immutable=1" : "/sw.js";
+    const register = () => navigator.serviceWorker.register(url).catch(() => {});
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register, { once: true });
   }, []);

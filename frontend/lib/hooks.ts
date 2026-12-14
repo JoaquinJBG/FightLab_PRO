@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
   biometrics,
@@ -39,6 +39,7 @@ import { flushUserState, resetUserStateQueue } from "./user-state";
 import { clearSessionState } from "./session-state";
 import { disablePush } from "./push";
 import { PHOTO_TOO_LARGE } from "./compress-image";
+import { clearPersistedCache } from "./query-persist";
 
 // Claves flp_* que son preferencias del DISPOSITIVO (no del usuario): sobreviven
 // al logout para no reconfigurar el timer de rounds o el descanso del gimnasio
@@ -116,18 +117,22 @@ export function useMe() {
   });
 }
 
+export const profileQuery = queryOptions<Profile>({
+  queryKey: ["profile"],
+  queryFn: async () => profile.parse(await getJson("/api/proxy/me/profile")),
+});
+
 export function useProfile() {
-  return useQuery<Profile>({
-    queryKey: ["profile"],
-    queryFn: async () => profile.parse(await getJson("/api/proxy/me/profile")),
-  });
+  return useQuery(profileQuery);
 }
 
+export const biometricsQuery = queryOptions<Biometrics[]>({
+  queryKey: ["biometrics"],
+  queryFn: async () => z.array(biometrics).parse(await getJson("/api/proxy/me/biometrics")),
+});
+
 export function useBiometrics() {
-  return useQuery<Biometrics[]>({
-    queryKey: ["biometrics"],
-    queryFn: async () => z.array(biometrics).parse(await getJson("/api/proxy/me/biometrics")),
-  });
+  return useQuery(biometricsQuery);
 }
 
 export function useCreateBiometrics() {
@@ -299,6 +304,9 @@ async function requestLogout(): Promise<void> {
  *  Devuelve el uid capturado ANTES de que nada lo borre. */
 export async function performLogout(flushBudgetMs: number = LOGOUT_FLUSH_BUDGET_MS): Promise<string | null> {
   const uid = cachedActivityUid();
+  // La caché de datos guardada en el móvil (lib/query-persist.ts) se tira ya y deja de escribirse:
+  // lo que se pinte mientras se sale no vuelve a quedar guardado para la cuenta siguiente.
+  await clearPersistedCache();
   const flush = Promise.allSettled([flushActivities(), flushUserState()]);
   // Si el backend se cuelga, el logout no espera: lo pendiente queda en las colas persistidas.
   await Promise.race([flush, new Promise<void>((resolve) => setTimeout(resolve, flushBudgetMs))]);
@@ -328,6 +336,7 @@ export async function handleSessionExpired(
   await requestLogout();
   clearSessionState(); // el chat del coach (flp_*) es del dueño anterior: que no lo herede quien entre
   qc.clear();
+  await clearPersistedCache(); // ni los datos guardados en el móvil
   resetUserStateQueue();
   resetActivityUid();
   navigate("/login?reason=expired");
@@ -364,6 +373,7 @@ export function finishLogout(
   resetActivityUid(); // que nada se encole a nombre del usuario saliente
   clearSessionState(); // la conversación del coach de esta pestaña, entre otros
   void clearPageCopies();
+  void clearPersistedCache(); // ya se tiró en performLogout; aquí por si se llega sin pasar por él
   // Carga completa de /login: la caché de React Query muere con la página. Antes se vaciaba
   // aquí (`qc.clear()`) con las vistas aún montadas, y volvían a pedir /me, /me/profile y
   // /coach/safety, que ya daban 401.
@@ -406,19 +416,22 @@ export function useRule(key: string | null) {
 
 /* --- Seguridad y cribado (coach, fase 3). Los flags los calcula el servidor. --- */
 
+export const safetyQuery = queryOptions<Safety>({
+  queryKey: ["safety"],
+  queryFn: async () => safety.parse(await getJson("/api/proxy/coach/safety")),
+});
+
 export function useSafety(enabled = true) {
-  return useQuery<Safety>({
-    queryKey: ["safety"],
-    queryFn: async () => safety.parse(await getJson("/api/proxy/coach/safety")),
-    enabled,
-  });
+  return useQuery({ ...safetyQuery, enabled });
 }
 
+export const screeningQuery = queryOptions<Screening>({
+  queryKey: ["screening"],
+  queryFn: async () => screening.parse(await getJson("/api/proxy/coach/screening")),
+});
+
 export function useScreening() {
-  return useQuery<Screening>({
-    queryKey: ["screening"],
-    queryFn: async () => screening.parse(await getJson("/api/proxy/coach/screening")),
-  });
+  return useQuery(screeningQuery);
 }
 
 export function useUpdateScreening() {
@@ -470,35 +483,39 @@ export function useDeleteInjury() {
 /** `kind: "incomplete"` es el 409 del motor: falta un dato (`field`) para calcular. */
 export type TargetsResult = { kind: "ok"; data: Targets } | { kind: "incomplete"; field: string };
 
+export const targetsQuery = queryOptions<TargetsResult>({
+  queryKey: ["targets"],
+  queryFn: async () => {
+    const res = await fetch("/api/proxy/coach/targets", { credentials: "include" });
+    if (res.status === 409) {
+      const body = await res.json().catch(() => ({}));
+      return { kind: "incomplete", field: typeof body?.field === "string" ? body.field : "" };
+    }
+    if (!res.ok) throw new Error(String(res.status));
+    return { kind: "ok", data: targets.parse(await res.json()) };
+  },
+});
+
 export function useTargets() {
-  return useQuery<TargetsResult>({
-    queryKey: ["targets"],
-    queryFn: async () => {
-      const res = await fetch("/api/proxy/coach/targets", { credentials: "include" });
-      if (res.status === 409) {
-        const body = await res.json().catch(() => ({}));
-        return { kind: "incomplete", field: typeof body?.field === "string" ? body.field : "" };
-      }
-      if (!res.ok) throw new Error(String(res.status));
-      return { kind: "ok", data: targets.parse(await res.json()) };
-    },
-  });
+  return useQuery(targetsQuery);
 }
+
+export const zonesQuery = queryOptions<Zones>({
+  queryKey: ["zones"],
+  queryFn: async () => zones.parse(await getJson("/api/proxy/coach/zones")),
+});
 
 export function useZones(enabled = true) {
-  return useQuery<Zones>({
-    queryKey: ["zones"],
-    queryFn: async () => zones.parse(await getJson("/api/proxy/coach/zones")),
-    enabled,
-  });
+  return useQuery({ ...zonesQuery, enabled });
 }
 
+export const weighInQuery = queryOptions<WeighIn>({
+  queryKey: ["weigh-in"],
+  queryFn: async () => weighIn.parse(await getJson("/api/proxy/coach/weigh-in")),
+});
+
 export function useWeighIn(enabled = true) {
-  return useQuery<WeighIn>({
-    queryKey: ["weigh-in"],
-    queryFn: async () => weighIn.parse(await getJson("/api/proxy/coach/weigh-in")),
-    enabled,
-  });
+  return useQuery({ ...weighInQuery, enabled });
 }
 
 /** El servidor rechaza con `code` (`weight_targets_blocked`, `deficit_blocked`) un pesaje que
@@ -551,12 +568,13 @@ export function useClearWeighIn() {
 
 /* --- Tendencia de peso y check-in diario (coach, fase 5) --- */
 
+export const trendQuery = queryOptions<Trend>({
+  queryKey: ["trend"],
+  queryFn: async () => trend.parse(await getJson("/api/proxy/coach/trend")),
+});
+
 export function useTrend(enabled = true) {
-  return useQuery<Trend>({
-    queryKey: ["trend"],
-    queryFn: async () => trend.parse(await getJson("/api/proxy/coach/trend")),
-    enabled,
-  });
+  return useQuery({ ...trendQuery, enabled });
 }
 
 export function useCheckin() {

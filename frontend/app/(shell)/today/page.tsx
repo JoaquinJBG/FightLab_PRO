@@ -8,8 +8,10 @@ import { useToday } from "@/lib/today";
  * apuntar rápido. Lo demás está en Progreso, Nutrición y Entreno. */
 export default function TodayPage() {
   const t = useTranslations("today");
-  const { data, isLoading, isError, refetch } = useToday();
+  const { data, isError, refetch } = useToday();
 
+  // Con datos (guardados en el móvil o de antes) se pintan al momento, aunque el refresco falle.
+  if (data) return <TodayView state={data} />;
   if (isError) {
     return (
       <div className="glass mt-6 p-5" role="alert">
@@ -20,8 +22,5 @@ export default function TodayPage() {
       </div>
     );
   }
-  if (isLoading || !data) {
-    return <div className="glass mt-6 h-48 animate-pulse rounded-3xl" aria-label={t("loading")} />;
-  }
-  return <TodayView state={data} />;
+  return <div className="glass mt-6 h-48 animate-pulse rounded-3xl" aria-label={t("loading")} />;
 }
